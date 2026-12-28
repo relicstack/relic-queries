@@ -2,12 +2,20 @@
 
 Query contributions are welcome.
 
+## Work in the query repository
+
+In a recursive clone of Relic, `queries/` starts at the engine's pinned
+commit. Create a branch in that directory before editing the library.
+Submit the branch to `relicstack/relic-queries`. The engine updates its
+pin separately.
+
 ## Sign each commit
 
 Use `git commit -s` to add a `Signed-off-by` line with your real name
 and email. This certifies your right to submit the change under the
 Apache-2.0 license. We check the Developer Certificate of Origin (DCO)
-on each commit before merging.
+on each commit before merging. Rebase your branch on the latest `main`
+to avoid unsigned merge commits from the GitHub update button.
 
 ## Writing a query
 

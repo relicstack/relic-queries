@@ -22,6 +22,8 @@ jobs:
         with:
           repository: relicstack/relic
           ref: refs/tags/v0.1.0
+          # Leave the engine pin uninitialized to test the proposed library.
+          submodules: false
           persist-credentials: false
       - name: Check out the proposed query library
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
