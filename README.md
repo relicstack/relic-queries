@@ -28,9 +28,7 @@ Look for `mid` at line 12. It calls `leaf` through a function pointer.
 The two rows for line 46 are separate calls with different columns.
 
 Add `--format json` for machine-readable output. Repeat `--input` for multiple
-names. Each query declares its output columns in its `.dl` file. Source
-lines and columns start at 1. Parameter, argument, and field indexes start
-at 0. IDs identify entities within a database.
+names.
 
 ## Contributing
 
