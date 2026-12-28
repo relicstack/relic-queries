@@ -1,0 +1,43 @@
+[
+  {
+    "case": "Include both routes and exclude the unrelated branch",
+    "input": {"target_src": "start", "target_dst": "sink"},
+    "columns": ["caller", "callee", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["fast", "sink", "example.c", 3, 1],
+      ["slow", "sink", "example.c", 4, 1],
+      ["start", "fast", "example.c", 5, 1],
+      ["start", "slow", "example.c", 5, 1]
+    ]
+  },
+  {
+    "case": "Exclude the zero-length path",
+    "input": {"target_src": "start", "target_dst": "start"},
+    "columns": ["caller", "callee", "file", "beg_line", "beg_col"],
+    "rows": []
+  },
+  {
+    "case": "Exclude disconnected endpoints",
+    "input": {"target_src": "orphan", "target_dst": "sink"},
+    "columns": ["caller", "callee", "file", "beg_line", "beg_col"],
+    "rows": []
+  },
+  {
+    "case": "Include both edges in a cycle",
+    "input": {"target_src": "repeat", "target_dst": "repeat"},
+    "columns": ["caller", "callee", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["retry", "repeat", "example.c", 8, 1],
+      ["repeat", "retry", "example.c", 7, 1]
+    ]
+  },
+  {
+    "case": "Follow the namespace call chain",
+    "input": {"target_src": "begin", "target_dst": "emit"},
+    "columns": ["caller", "callee", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["trace", "emit", "example.cpp", 3, 1],
+      ["begin", "trace", "example.cpp", 4, 1]
+    ]
+  }
+]

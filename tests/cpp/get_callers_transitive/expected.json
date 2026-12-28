@@ -1,0 +1,36 @@
+[
+  {
+    "case": "Report each caller once across converging routes",
+    "input": {"target_name": "archive"},
+    "columns": ["caller", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["save", "example.c", 2, 1],
+      ["flush", "example.c", 3, 1],
+      ["close_log", "example.c", 4, 1]
+    ]
+  },
+  {
+    "case": "Terminate on a cycle and include the reachable start",
+    "input": {"target_name": "reset"},
+    "columns": ["caller", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["reset", "example.c", 8, 1],
+      ["retry", "example.c", 7, 1]
+    ]
+  },
+  {
+    "case": "Return nothing for an isolated function",
+    "input": {"target_name": "idle"},
+    "columns": ["caller", "file", "beg_line", "beg_col"],
+    "rows": []
+  },
+  {
+    "case": "Walk a chain inside a C++ namespace",
+    "input": {"target_name": "write_block"},
+    "columns": ["caller", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["commit", "example.cpp", 3, 1],
+      ["finish", "example.cpp", 4, 1]
+    ]
+  }
+]

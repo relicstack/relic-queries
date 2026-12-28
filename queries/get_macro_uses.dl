@@ -1,0 +1,16 @@
+// get_macro_uses: every use of a macro (an expansion, or a reference such as
+// `#ifdef`/`defined(...)`), with its kind and source location. Scoped to the
+// macro name(s) in target_name.
+// Input: target_name (the macro name(s) whose uses to report).
+#include "lib/stdlib.dl"
+
+// external input: the macro name(s) whose uses to report.
+.decl target_name(name:symbol)
+.input target_name
+
+.decl result(name:symbol, kind:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number)
+.output result
+result(name, kind, file, beg_line, end_line, beg_col) :-
+    macro_uses(used_id, name, _, kind),
+    target_name(name),
+    get_location(used_id, file, beg_line, end_line, beg_col, _).

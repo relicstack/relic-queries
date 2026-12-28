@@ -1,0 +1,41 @@
+name: DCO
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: query-dco-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sign-off:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      # The PR merge ref includes both parents, also for forks. Exclude the
+      # synthetic merge commit and all commits already reachable from the base.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check each contribution for a Signed-off-by trailer
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          git merge-base "$BASE_SHA" "$HEAD_SHA" >/dev/null
+          commits=$(git rev-list "$BASE_SHA..$HEAD_SHA")
+          failed=0
+          for commit in $commits; do
+            author=$(git show -s --format='%an <%ae>' "$commit")
+            signers=$(git show -s --format='%(trailers:key=Signed-off-by,valueonly)' "$commit")
+            if ! grep -Fxiq -- "$author" <<< "$signers"; then
+              echo "::error::Missing author sign-off in $commit. Use git commit -s."
+              failed=1
+            fi
+          done
+          exit "$failed"

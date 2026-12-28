@@ -1,0 +1,51 @@
+// get_call_path: given two function names, list every call edge (caller ->
+// callee) that lies on some route from the source to the destination. The edges
+// together form the subgraph of all paths between them (not one ordered path).
+// Input: target_src (the source) and target_dst (the destination).
+#include "lib/stdlib.dl"
+
+.decl target_src(name:symbol)
+.input target_src
+
+.decl target_dst(name:symbol)
+.input target_dst
+
+.decl result(caller:symbol, callee:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number)
+.output result
+
+// Everything reachable from the source function.
+.decl reachable_from_src(func_id:Id)
+reachable_from_src(func_id) :-
+    functions(func_id, name, _, _),
+    target_src(name).
+reachable_from_src(func_id) :-
+    target_src(name),
+    functions(src_id, name, _, _),
+    transitive_callee(src_id, func_id).
+
+// Everything that reaches the destination function.
+.decl reachable_to_dst(func_id:Id)
+reachable_to_dst(func_id) :-
+    functions(func_id, name, _, _),
+    target_dst(name).
+reachable_to_dst(func_id) :-
+    target_dst(name),
+    functions(dst_id, name, _, _),
+    transitive_caller(dst_id, func_id).
+
+
+//  Walk over every call edge in the program (caller → callee). 
+// Keep an edge only when its caller is in the "reachable from src" 
+// set and its callee is in the "reaches dst" set.
+.decl result_edge(caller:Id, callee:Id)
+result_edge(caller, callee) :-
+    calls(call_id, caller, _, _),
+    call_get_target(call_id, callee),
+    reachable_from_src(caller),
+    reachable_to_dst(callee).
+
+result(caller, callee, file, beg_line, end_line, beg_col) :-
+    result_edge(caller_id, callee_id),
+    functions(caller_id, caller, _, _),
+    functions(callee_id, callee, _, _),
+    get_location(caller_id, file, beg_line, end_line, beg_col, _).

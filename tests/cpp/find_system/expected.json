@@ -1,0 +1,15 @@
+[
+  {
+    "case": "Keep literal, nested, conditional and indirect commands, excluding condition and sizeof references",
+    "columns": ["file", "line", "name", "command"],
+    "rows": [
+      ["run.c", 4, "", "\"true\""],
+      ["run.c", 5, "", "getenv(\"COMMAND\")"],
+      ["run.c", 6, "cmd", "flag ? cmd : \"true\""],
+      ["run.c", 7, "cmd", "cmd + sizeof(flag)"],
+      ["run.c", 8, "cmd", "cmd"],
+      ["run.c", 8, "cmd", "cmd"],
+      ["run.cpp", 5, "command", "command"]
+    ]
+  }
+]

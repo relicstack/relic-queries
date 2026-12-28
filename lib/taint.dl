@@ -1,0 +1,146 @@
+#pragma once
+#include "stdlib.dl"
+
+// source_function(name): POLICY - a function whose return value is user input.
+// For example, getenv returns a string and fgets returns its output buffer.
+.decl source_function(name:symbol)
+.input source_function
+
+// source_arg(name, first, variadic): the first output position, starting at
+// zero. A variadic rule also covers every argument after that position.
+.decl source_arg(name:symbol, first:number, variadic:number)
+.input source_arg
+
+// sink_function(name, position): zero-based command or path argument.
+// For example, popen(command, mode) uses position 0 only.
+.decl sink_function(name:symbol, position:number)
+.input sink_function
+
+// sanitizer_function(name): POLICY - a function whose result is clean, even if
+// its input was tainted.
+//   e.g. "__test_sanitize_taint"   (loaded from data/cpp/sanitizer_function.facts)
+.decl sanitizer_function(name:symbol)
+.input sanitizer_function
+
+// source(expr_id): an expression that produces tainted data - a call to a source
+// function.
+//   e.g. the `getenv("X")` call -> source
+.decl source(expr_id:Id)
+source(expr_id) :-
+    call_get_target_name(expr_id, name),  // call_id is a call to function `name`
+    source_function(name).                // and `name` is a source function
+
+// sink(arg): a dangerous argument position - an argument of a sink function.
+//   e.g. the `p` in `system(p)` -> sink
+.decl sink(arg_id:Id)
+sink(arg_id) :-
+    call_get_target_name(call_id, func_name),  // call_id is a call to function `func_name`
+    sink_function(func_name, position),
+    call_args(call_id, position, arg_id, _).
+
+// sanitized(expr_id): a barrier - a call to a sanitizer function. Taint never
+// flows through this node.
+//   e.g. the `sanitize(p)` call -> sanitized
+.decl sanitized(expr_id:Id)
+sanitized(call_id) :-
+    call_get_target_name(call_id, name),  // call_id is a call to function `name`
+    sanitizer_function(name).             // and `name` is a sanitizer
+
+// Identify a base variable through parentheses and implicit pointer loads.
+// Keep distinct pointer variables separate even if they can alias.
+.decl taint_base(expr:Id, object:Id)
+taint_base(expr, object) :- decl_refs_var(expr, object, _).
+taint_base(expr, object) :- casts(expr, _, inner, 1), taint_base(inner, object).
+taint_base(expr, object) :-
+    exprs(expr, "ParenExpr", _),
+    expr_child(expr, inner, 0, _),
+    taint_base(inner, object).
+
+.decl taint_member(expr:Id, object:Id, field:Id)
+taint_member(expr, object, field) :-
+    member_refs(expr, field, _),
+    expr_child(expr, base, 0, _),
+    taint_base(base, object).
+
+// Follow only the output argument. A format string, stream, or buffer length
+// is not a destination. Accept a direct buffer or the address of a variable.
+.decl source_output(call:Id, dest:Id)
+source_output(call, dest) :-
+    call_get_target_name(call, name),
+    source_arg(name, first, _),
+    call_args(call, first, dest, _).
+source_output(call, dest) :-
+    call_get_target_name(call, name),
+    source_arg(name, first, 1),
+    call_args(call, pos, dest, _),
+    pos > first.
+source_output(call, inner) :-
+    source_output(call, dest),
+    (exprs(dest, "AddrOf", _); exprs(dest, "ParenExpr", _); casts(dest, _, _, _)),
+    expr_child(dest, inner, 0, _).
+// For &buf[index] keep only the array base. The index is an input.
+source_output(call, base) :-
+    source_output(call, element),
+    exprs(element, "ArraySubscriptExpr", _),
+    expr_child(element, base, 0, _).
+
+// Match both the object and the field for writes and aggregate initializers.
+.decl tainted_field(object:Id, field:Id)
+tainted_field(object, field) :-
+    taint_member(lhs, object, field),
+    assigns(lhs, value, _),
+    tainted(value).
+tainted_field(object, field) :-
+    var_inits(object, agg, _),
+    field_inits(agg, value, field, _, _),
+    tainted(value).
+tainted_field(object, field) :-
+    source_output(_, dest),
+    taint_member(dest, object, field).
+
+// taint_reaches(expr_id): taint has arrived at this expression, ignoring barriers.
+// Propagates recursively from sources along value-flow. Each rule reads the
+// filtered `tainted` below, so a barrier cuts everything downstream of it.
+.decl taint_reaches(expr_id:Id)
+// base: a source is tainted.
+//   e.g. the `getenv()` call itself
+taint_reaches(expr_id) :-
+    source(expr_id).
+taint_reaches(use_id) :-
+    source_output(_, dest),
+    decl_refs_var(dest, var, _),
+    var_get_use(var, use_id).
+// step: a use of a variable is tainted if the variable got a tainted value.
+//   e.g. `p = getenv(); system(p);`  ->  the `p` in system(p) is tainted
+taint_reaches(use_id) :-
+    var_get_use(var_id, use_id),        // use_id is a use of variable var_id
+    var_gets_value(var_id, value_id),   // var_id got its value from value_id
+    tainted(value_id).                  // and that value is tainted (post-barrier)
+taint_reaches(use_id) :-
+    taint_member(use_id, object, field),
+    tainted_field(object, field).
+// return-flow (inter-procedural): a call is tainted if the function it invokes
+// returns something tainted.
+//   e.g. `cmd = get_input();`  where get_input() returns tainted data
+taint_reaches(call_id) :-
+    calls(call_id, _, callee_id, _),     // this call goes to `callee_id`
+    returns(return_expr_id, callee_id),  // callee returns expression `return_expr_id`
+    tainted(return_expr_id).             // and that returned expression is tainted
+// expression step: an expression is tainted if a sub-expression is.
+//   e.g. `5 + p` is tainted because `p` is
+taint_reaches(parent_id) :-
+    expr_child(parent_id, child_id, _, _),
+    // A tainted initializer for one field must not taint every sibling.
+    !member_refs(parent_id, _, _),
+    // An output buffer does not carry its contents into a read/scanf count.
+    // A data-bearing return value such as fgets is a separate source.
+    !source_output(parent_id, _),
+    // sizeof and alignof yield a size or alignment, not the operand's value.
+    !exprs(parent_id, "UnaryExprOrTypeTraitExpr", _),
+    tainted(child_id).
+
+// tainted = reaches here AND not a barrier
+.decl tainted(expr_id:Id)
+tainted(expr_id) :- 
+    taint_reaches(expr_id),  // taint has reached here
+    !sanitized(expr_id).     // and this is not a barrier (sanitizer call)

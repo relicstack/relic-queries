@@ -1,0 +1,16 @@
+// find_macro: look up macro definitions by name. For each, report its name,
+// kind (object- or function-like), body, and the source location of its
+// `#define`.
+// Input: target_name (the macro name(s) to find).
+#include "lib/stdlib.dl"
+
+// external input: the macro name(s) to look up.
+.decl target_name(name:symbol)
+.input target_name
+
+.decl result(name:symbol, kind:symbol, body:symbol, file:symbol, beg_line:number, end_line:number)
+.output result
+result(name, kind, body, file, beg_line, end_line) :-
+    macros(macro_id, name, kind, body),
+    target_name(name),
+    get_location(macro_id, file, beg_line, end_line, _, _).

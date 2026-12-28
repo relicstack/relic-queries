@@ -1,0 +1,12 @@
+// find_taint: report tainted data reaching a sink. Each row is a sink-function
+// argument that taint flows into, with its location and source text. This is the
+// taint analysis result; sources/sinks/sanitizers come from the policy facts.
+#include "lib/taint.dl"
+.decl finding(expr_id:Id, file:symbol, text:symbol, line:number, end_line:number)
+.output finding
+
+finding(expr_id, file, text, loc, end_line) :-
+    sink(expr_id),
+    tainted(expr_id),
+    get_location(expr_id, file, loc, end_line, _, _),
+    expr_text(expr_id, text, _).

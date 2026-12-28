@@ -1,0 +1,29 @@
+// Report each call with its role in the innermost enclosing loop.
+// "body" is the loop body. Header roles are "init", "cond", and "inc".
+#include "lib/stdlib.dl"
+
+.decl loop_call(loop_id:Id, call_id:Id, role:symbol)
+loop_call(loop_id, call_id, role) :-
+    is_loop(loop_id, _, func_id),
+    stmt_role(loop_id, part, role, func_id),
+    descendant_or_self(part, call_id),
+    calls(call_id, func_id, _, _).
+
+// An inner loop's condition also appears inside the outer loop's body.
+// Keep the more specific role for that call.
+.decl in_inner_loop(outer:Id, call_id:Id)
+in_inner_loop(outer, call_id) :-
+    loop_call(outer, call_id, _),
+    loop_call(inner, call_id, _),
+    descendant(outer, inner).
+
+.decl result(callee:symbol, func:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number, role:symbol)
+.output result
+
+result(callee, func, file, beg_line, end_line, beg_col, role) :-
+    loop_call(loop_id, call_id, role),
+    !in_inner_loop(loop_id, call_id),
+    is_loop(loop_id, _, enclosing_func_id),
+    call_get_target_name(call_id, callee),
+    functions(enclosing_func_id, func, _, _),
+    get_location(call_id, file, beg_line, end_line, beg_col, _).

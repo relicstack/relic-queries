@@ -1,0 +1,18 @@
+// get_callees: given a function name, list the functions it calls, each with the
+// call-site location. Input: target_name (the caller to look up).
+#include "lib/stdlib.dl"
+
+// external input: the function name(s) to look up.
+.decl target_name(name:symbol)
+.input target_name
+
+.decl result(callee:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number)
+.output result
+
+result(callee, file, beg_line, end_line, beg_col) :-
+    calls(call_id, caller_id, _, _),          // a call inside the target
+    functions(caller_id, caller_name, _, _),
+    target_name(caller_name),
+    call_get_target(call_id, callee_id),          // callee: direct or resolved indirect
+    functions(callee_id, callee, _, _),
+    get_location(call_id, file, beg_line, end_line, beg_col, _).

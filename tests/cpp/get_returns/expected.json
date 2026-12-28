@@ -1,0 +1,33 @@
+[
+  {
+    "case": "Recover the return expression from the macro body",
+    "input": {"target_name": "scale"},
+    "columns": ["expr", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["(x) * 2", "example.c", 2, 20]
+    ]
+  },
+  {
+    "case": "Preserve repeated expressions at different columns",
+    "input": {"target_name": "choose"},
+    "columns": ["expr", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["1", "example.c", 4, 22],
+      ["1", "example.c", 4, 37]
+    ]
+  },
+  {
+    "case": "Exclude a bare return",
+    "input": {"target_name": "quit"},
+    "columns": ["expr", "file", "beg_line", "beg_col"],
+    "rows": []
+  },
+  {
+    "case": "Report the complete C++ conditional expression",
+    "input": {"target_name": "fallback"},
+    "columns": ["expr", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["x < 0 ? 0 : x", "example.cpp", 2, 30]
+    ]
+  }
+]

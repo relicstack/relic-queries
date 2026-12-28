@@ -1,0 +1,17 @@
+// get_returns: given a function name, list the expressions it returns, each with
+// its source text and location. Input: target_name (the function to look up).
+#include "lib/stdlib.dl"
+
+// external input: the function name(s) to look up.
+.decl target_name(name:symbol)
+.input target_name
+
+.decl result(expr:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number)
+.output result
+
+result(expr, file, beg_line, end_line, beg_col) :-
+    returns(expr_id, func_id),
+    functions(func_id, func_name, _, _),
+    target_name(func_name),
+    expr_text(expr_id, expr, _),
+    get_location(expr_id, file, beg_line, end_line, beg_col, _).

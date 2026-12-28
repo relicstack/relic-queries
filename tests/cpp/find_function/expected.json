@@ -1,0 +1,42 @@
+[
+  {
+    "case": "Ignore the earlier prototype",
+    "input": {"target_name": "score"},
+    "columns": ["name", "file", "beg_line", "end_line", "param_count", "beg_col"],
+    "rows": [
+      ["score", "example.c", 3, 3, 1, 1]
+    ]
+  },
+  {
+    "case": "Exclude declarations without a definition",
+    "input": {"target_name": "declared_only"},
+    "columns": ["name", "file", "beg_line", "end_line", "param_count", "beg_col"],
+    "rows": []
+  },
+  {
+    "case": "Keep same-named static definitions in separate files",
+    "input": {"target_name": "checksum"},
+    "columns": ["name", "file", "beg_line", "end_line", "param_count", "beg_col"],
+    "rows": [
+      ["checksum", "example.c", 4, 4, 0, 1],
+      ["checksum", "example.cpp", 1, 1, 0, 1]
+    ]
+  },
+  {
+    "case": "Count fixed parameters in a variadic function",
+    "input": {"target_name": "report"},
+    "columns": ["name", "file", "beg_line", "end_line", "param_count", "beg_col"],
+    "rows": [
+      ["report", "example.c", 5, 5, 1, 1]
+    ]
+  },
+  {
+    "case": "Keep both C++ overloads",
+    "input": {"target_name": "measure"},
+    "columns": ["name", "file", "beg_line", "end_line", "param_count", "beg_col"],
+    "rows": [
+      ["measure", "example.cpp", 3, 3, 1, 1],
+      ["measure", "example.cpp", 4, 4, 1, 1]
+    ]
+  }
+]

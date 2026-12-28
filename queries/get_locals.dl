@@ -1,0 +1,20 @@
+// get_locals: local declarations in functions selected by target_name.
+// Include nested blocks and static locals. Exclude parameters and globals.
+#include "lib/stdlib.dl"
+
+.decl target_name(name:symbol)
+.input target_name
+
+.decl initialized_local(var:Id)
+initialized_local(var) :- var_inits(var, _, _).
+
+.decl result(func:symbol, name:symbol, type_name:symbol, is_static:number, has_initializer:number, file:symbol, beg_line:number, end_line:number, beg_col:number)
+.output result
+result(func, name, spelling, stat, initialized, file, beg, end, col) :-
+    target_name(func),
+    functions(owner, func, _, _),
+    variables(var, name, "Local", ty, owner),
+    types(ty, spelling),
+    stat = count : { decl_specifiers(var, "static") },
+    initialized = count : { initialized_local(var) },
+    get_location(var, file, beg, end, col, _).

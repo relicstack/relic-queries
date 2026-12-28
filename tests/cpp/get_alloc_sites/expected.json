@@ -1,0 +1,16 @@
+[
+  {
+    "case": "Retain every argument of direct and indirect allocations, distinct zero-size calls and a cast-wrapped call.",
+    "columns": ["alloc_func", "arg_pos", "arg_text", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["malloc", 0, "n", "sample.c", 6, 15],
+      ["calloc", 0, "n", "sample.c", 7, 15],
+      ["calloc", 1, "sizeof(int)", "sample.c", 7, 15],
+      ["realloc", 0, "old", "sample.c", 8, 15],
+      ["realloc", 1, "n + 1", "sample.c", 8, 15],
+      ["malloc", 0, "0", "sample.c", 10, 15],
+      ["malloc", 0, "0", "sample.c", 10, 36],
+      ["malloc", 0, "n + 1", "sample.cpp", 3, 32]
+    ]
+  }
+]

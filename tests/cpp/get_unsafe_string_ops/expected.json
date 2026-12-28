@@ -1,0 +1,16 @@
+[
+  {
+    "case": "Match an indirect copy, same-line appends and a bounded format call, excluding lookalikes and comparisons",
+    "columns": ["callee_name", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["strcpy", "copy.c", 5, 5],
+      ["strcat", "copy.c", 6, 5],
+      ["strcat", "copy.c", 6, 23],
+      ["snprintf", "copy.cpp", 4, 5],
+      ["__builtin_strcpy", "copy.c", 9, 5],
+      ["__builtin_memcpy", "copy.c", 10, 5],
+      ["__builtin_snprintf", "copy.cpp", 5, 5],
+      ["__builtin___strcpy_chk", "copy.cpp", 6, 5]
+    ]
+  }
+]

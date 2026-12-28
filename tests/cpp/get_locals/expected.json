@@ -1,0 +1,28 @@
+[
+  {
+    "case": "Include static and nested declarations and distinguish mixed initialization",
+    "input": {"target_name": "process"},
+    "columns": ["func", "name", "type_name", "is_static", "has_initializer", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["process", "count", "int", 0, 1, "example.c", 5, 14],
+      ["process", "calls", "int", 1, 0, "example.c", 3, 5],
+      ["process", "a", "int", 0, 0, "example.c", 4, 5],
+      ["process", "b", "int", 0, 1, "example.c", 4, 5]
+    ]
+  },
+  {
+    "case": "Exclude function parameters and globals",
+    "input": {"target_name": "empty"},
+    "columns": ["func", "name", "type_name", "is_static", "has_initializer", "file", "beg_line", "beg_col"],
+    "rows": []
+  },
+  {
+    "case": "Resolve auto and distinguish a static local in C++",
+    "input": {"target_name": "next"},
+    "columns": ["func", "name", "type_name", "is_static", "has_initializer", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["next", "value", "int", 1, 1, "example.cpp", 3, 5],
+      ["next", "previous", "int", 0, 1, "example.cpp", 4, 5]
+    ]
+  }
+]

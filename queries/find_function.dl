@@ -1,0 +1,16 @@
+// find_function: look up defined functions by name. For each, report its name,
+// file, line span (start .. closing brace), and parameter count.
+// Input: target_name (the function name(s) to find).
+#include "lib/stdlib.dl"
+
+// external input: the function name(s) to look up.
+.decl target_name(name:symbol)
+.input target_name
+
+.decl result(name:symbol, file:symbol, beg_line:number, end_line:number, param_count:number, beg_col:number)
+.output result
+result(name, file, beg_line, end_line, param_count, beg_col) :-
+    is_func_def(func_id, name),
+    target_name(name),
+    get_location(func_id, file, beg_line, end_line, beg_col, _),
+    num_params(func_id, param_count).

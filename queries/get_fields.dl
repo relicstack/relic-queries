@@ -1,0 +1,29 @@
+// get_fields: list a record's fields in the extracted ABI layout.
+// Input: target_name is a tag (e.g. "Buf") or a type spelling ("struct Buf").
+// bit_offset counts from byte_offset. bit_width is -1 for an ordinary field.
+#include "lib/stdlib.dl"
+
+.decl target_name(name:symbol)
+.input target_name
+
+.decl record_name(name:symbol)
+record_name(name) :- target_name(name).
+record_name(cat("struct ", tag)) :- target_name(tag).
+record_name(cat("union ", tag)) :- target_name(tag).
+
+.decl field_width(field_id:Id, bits:number)
+field_width(field_id, bits) :- bit_fields(field_id, bits, _).
+field_width(field_id, -1) :-
+    fields(field_id, _, _, _, _, _, _),
+    !bit_fields(field_id, _, _).
+
+.decl result(record_name:symbol, field_index:number, name:symbol, field_type:symbol, byte_offset:number, bit_offset:number, bit_width:number, file:symbol, beg_line:number, end_line:number, beg_col:number)
+.output result
+
+result(record, idx, name, field_type, byte, bit, width, file, beg_line, end_line, beg_col) :-
+    record_name(record),
+    types(record_id, record),
+    fields(field_id, name, type_id, record_id, idx, byte, bit),
+    types(type_id, field_type),
+    field_width(field_id, width),
+    get_location(field_id, file, beg_line, end_line, beg_col, _).

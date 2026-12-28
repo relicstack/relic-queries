@@ -1,0 +1,52 @@
+[
+  {
+    "case": "Use the parameter name from the definition",
+    "input": {"target_name": "convert"},
+    "columns": ["name", "return_type", "param_index", "param_name", "param_type", "is_variadic", "is_static", "is_inline", "file", "beg_line"],
+    "rows": [
+      ["convert", "int", 0, "current", "int", 0, 0, 0, "example.c", 2]
+    ]
+  },
+  {
+    "case": "Record fixed parameters and declaration flags",
+    "input": {"target_name": "log_msg"},
+    "columns": ["name", "return_type", "param_index", "param_name", "param_type", "is_variadic", "is_static", "is_inline", "file", "beg_line"],
+    "rows": [
+      ["log_msg", "int", 0, "fmt", "const char *", 1, 1, 1, "example.c", 3]
+    ]
+  },
+  {
+    "case": "Preserve functions with no parameters",
+    "input": {"target_name": "stop"},
+    "columns": ["name", "return_type", "param_index", "param_name", "param_type", "is_variadic", "is_static", "is_inline", "file", "beg_line"],
+    "rows": [
+      ["stop", "void", -1, "", "", 0, 0, 0, "example.c", 4]
+    ]
+  },
+  {
+    "case": "Preserve the type of an unnamed prototype parameter",
+    "input": {"target_name": "declared_only"},
+    "columns": ["name", "return_type", "param_index", "param_name", "param_type", "is_variadic", "is_static", "is_inline", "file", "beg_line"],
+    "rows": [
+      ["declared_only", "void", 0, "", "int", 0, 0, 0, "example.c", 5]
+    ]
+  },
+  {
+    "case": "Keep parameter and return types paired across C++ overloads",
+    "input": {"target_name": "read"},
+    "columns": ["name", "return_type", "param_index", "param_name", "param_type", "is_variadic", "is_static", "is_inline", "file", "beg_line"],
+    "rows": [
+      ["read", "int", 0, "count", "int", 0, 0, 0, "example.cpp", 2],
+      ["read", "double", 0, "value", "double", 0, 0, 0, "example.cpp", 3]
+    ]
+  },
+  {
+    "case": "Match unnamed prototype slots to the later C++ definition",
+    "input": {"target_name": "combine"},
+    "columns": ["name", "param_index", "param_name", "param_type", "file", "beg_line"],
+    "rows": [
+      ["combine", 0, "left", "int", "example.cpp", 6],
+      ["combine", 1, "right", "int", "example.cpp", 6]
+    ]
+  }
+]

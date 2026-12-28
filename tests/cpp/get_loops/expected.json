@@ -1,0 +1,14 @@
+[
+  {
+    "case": "Distinguish nested, repeated, braceless and range loops from an if statement.",
+    "columns": ["func", "kind", "file", "beg_line", "end_line", "beg_col"],
+    "rows": [
+      ["scan", "ForStmt", "sample.c", 3, 5, 5],
+      ["scan", "WhileStmt", "sample.c", 4, 4, 9],
+      ["scan", "DoStmt", "sample.c", 6, 6, 5],
+      ["scan", "WhileStmt", "sample.c", 7, 7, 5],
+      ["scan", "WhileStmt", "sample.c", 7, 7, 20],
+      ["sum", "CXXForRangeStmt", "sample.cpp", 3, 4, 5]
+    ]
+  }
+]

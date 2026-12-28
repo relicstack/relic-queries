@@ -1,0 +1,18 @@
+// get_alloc_sites: every dynamic-allocation call in the codebase, one row per
+// argument (position + text) so any allocator arity is handled. Starting point
+// for heap/integer-overflow and zero-size-allocation triage.
+#include "lib/stdlib.dl"
+
+// the allocator family, from data/cpp/alloc_func.facts.
+.decl alloc_func(name:symbol)
+.input alloc_func
+
+.decl result(alloc_func:symbol, file:symbol, beg_line:number, end_line:number, arg_pos:number, arg_text:symbol, beg_col:number)
+.output result
+
+result(callee_name, file, beg_line, end_line, arg_pos, arg_text, beg_col) :-
+    call_get_target(call_id, callee_id),   // direct or resolved fn-pointer call
+    functions(callee_id, callee_name, _, _),
+    alloc_func(callee_name),
+    get_location(call_id, file, beg_line, end_line, beg_col, _),
+    call_arg_text(call_id, arg_pos, arg_text).

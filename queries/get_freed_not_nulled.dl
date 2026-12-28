@@ -1,0 +1,92 @@
+// Report a freed pointer that is not cleared in its innermost block.
+// Match a field on the same base object. Aliases are not resolved.
+#include "lib/stdlib.dl"
+
+.decl dealloc_func(name:symbol)
+.input dealloc_func
+
+.decl result(freed:symbol, func:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number)
+.output result
+
+// Field 0 denotes the variable itself. For a method, the enclosing
+// function identifies its implicit or explicit this object.
+.decl pointer_ref(expr:Id, object:Id, field:Id)
+pointer_ref(expr, object, 0) :- decl_refs_var(expr, object, _).
+pointer_ref(expr, func, 0) :- exprs(expr, "CXXThisExpr", func).
+pointer_ref(expr, object, field) :-
+    (exprs(expr, "ParenExpr", _) ; exprs(expr, "ImplicitCastExpr", _)),
+    expr_child(expr, inner, 0, _),
+    pointer_ref(inner, object, field).
+pointer_ref(expr, object, field) :-
+    member_refs(expr, field, _),
+    expr_child(expr, base, 0, _),
+    pointer_ref(base, object, 0).
+
+.decl free_site(call:Id, object:Id, field:Id, block:Id, idx:number)
+free_site(call, object, field, block, idx) :-
+    call_get_target_name(call, name),
+    dealloc_func(name),
+    call_args(call, 0, arg, _),
+    pointer_ref(arg, object, field),
+    expr_block(call, block),
+    stmt_child(block, stmt, idx, _),
+    descendant_or_self(stmt, call).
+
+// Require a direct assignment. Parentheses do not affect execution.
+.decl clears(stmt:Id, object:Id, field:Id)
+clears(stmt, object, 0) :- null_assign_of(stmt, object).
+clears(stmt, object, field) :-
+    exprs(stmt, "Assign", _),
+    expr_child(stmt, lhs, 0, _),
+    pointer_ref(lhs, object, field),
+    field != 0,
+    expr_child(stmt, rhs, 1, _),
+    const_values(rhs, "0", _).
+clears(paren, object, field) :-
+    exprs(paren, "ParenExpr", _),
+    expr_child(paren, inner, 0, _),
+    clears(inner, object, field).
+
+// A later clear cannot protect an earlier use or a path that leaves the
+// block. Stop at a possible exit, even if only one branch takes it.
+.decl barrier(stmt:Id, call:Id)
+barrier(stmt, call) :-
+    stmt_child(block, stmt, _, _),
+    free_site(call, object, field, block, _),
+    descendant_or_self(stmt, ref),
+    pointer_ref(ref, object, field).
+// Reassigning the base pointer can change which object's field we clear.
+barrier(stmt, call) :-
+    stmt_child(block, stmt, _, _),
+    free_site(call, object, field, block, _),
+    field != 0,
+    descendant_or_self(stmt, ref),
+    decl_refs_var(ref, object, _),
+    (assigns(ref, _, _) ; modifies(ref, _, _, _)).
+barrier(stmt, call) :-
+    stmt_child(block, stmt, _, _),
+    free_site(call, _, _, block, _),
+    descendant_or_self(stmt, node),
+    (stmts(node, "ReturnStmt", _) ; jump(node, _, _, _) ; exprs(node, "CXXThrowExpr", _)).
+
+// Work backwards from a direct assignment across unrelated statements.
+.decl cleared_after(call:Id, idx:number)
+cleared_after(call, idx) :-
+    free_site(call, object, field, block, _),
+    stmt_child(block, stmt, next_idx, _),
+    idx = next_idx - 1,
+    clears(stmt, object, field).
+cleared_after(call, idx) :-
+    cleared_after(call, next_idx),
+    free_site(call, _, _, block, _),
+    stmt_child(block, stmt, next_idx, _),
+    idx = next_idx - 1,
+    !barrier(stmt, call).
+
+result(freed, func, file, beg_line, end_line, beg_col) :-
+    free_site(call, _, _, _, idx),
+    !cleared_after(call, idx),
+    call_arg_text(call, 0, freed),
+    exprs(call, _, enc_func_id),
+    functions(enc_func_id, func, _, _),
+    get_location(call, file, beg_line, end_line, beg_col, _).

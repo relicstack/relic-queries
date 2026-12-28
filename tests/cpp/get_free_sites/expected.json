@@ -1,0 +1,13 @@
+[
+  {
+    "case": "Keep direct, indirect, member, null and same-line calls while excluding similarly named wrappers.",
+    "columns": ["free_func", "freed", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["free", "buffer->data", "sample.c", 7, 5],
+      ["free", "p", "sample.c", 8, 15],
+      ["free", "p", "sample.c", 8, 29],
+      ["free", "0", "sample.c", 10, 5],
+      ["free", "data", "sample.cpp", 5, 9]
+    ]
+  }
+]

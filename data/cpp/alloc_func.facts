@@ -1,0 +1,12 @@
+malloc
+calloc
+realloc
+reallocf
+aligned_alloc
+valloc
+memalign
+posix_memalign
+pvalloc
+xmalloc
+xcalloc
+xrealloc

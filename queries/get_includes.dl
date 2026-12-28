@@ -1,0 +1,11 @@
+// get_includes: every `#include` in the codebase, with the spelling, whether it
+// was angled (`<...>` vs `"..."`), the resolved absolute path, and where the
+// directive sits.
+#include "lib/stdlib.dl"
+
+.decl result(name:symbol, is_angled:number, included_path:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number)
+.output result
+
+result(name, is_angled, included_path, file, beg_line, end_line, beg_col) :-
+    includes(include_id, name, is_angled, included_path, _),
+    get_location(include_id, file, beg_line, end_line, beg_col, _).

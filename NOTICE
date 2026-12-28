@@ -1,0 +1,18 @@
+relic-queries
+Copyright 2026 Relic Stack Contributors
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use
+this file except in compliance with the License. See the LICENSE file, or obtain
+a copy at http://www.apache.org/licenses/LICENSE-2.0.
+
+-------------------------------------------------------------------------------
+Third-party components and attributions
+-------------------------------------------------------------------------------
+
+CodeQL (github/codeql)
+    Some queries here re-implement analyses modeled on CodeQL's open-source
+    queries and dbscheme. No CodeQL source is included or redistributed; only
+    independently written Datalog is shipped.
+    Copyright (c) 2006-2025 GitHub, Inc.
+    Licensed under the MIT License.
+    https://github.com/github/codeql

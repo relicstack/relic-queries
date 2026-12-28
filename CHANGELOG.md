@@ -1,0 +1,23 @@
+# Changelog
+
+## 0.1.0
+
+First public preview for [relic v0.1.0](https://github.com/relicstack/relic/tree/v0.1.0)
+and schema version 1.
+
+- Explore C code with 34 queries. The [catalog](README.md#query-catalog)
+  documents the inputs and results for each query.
+- Follow direct calls and common function pointer patterns, including
+  callbacks in struct and array initializers.
+- Inspect functions, locals, includes, macros, types, and references.
+  Source columns distinguish multiple calls on one line.
+- Review candidate issues in allocation sizes, pointer handling, and
+  uninitialized reads. Match a freed field to a later clear on the same object.
+- Track input through direct fields and output buffers. Select input and
+  sink arguments by position.
+- Distinguish global stores from reads and address-taking. Recognize
+  countdowns, advancing range comparisons and compiler memory builtins.
+
+The experimental checks can report extra cases and miss others. See the
+[analysis limits](https://github.com/relicstack/relic/blob/v0.1.0/docs/limitations.md)
+before interpreting results.

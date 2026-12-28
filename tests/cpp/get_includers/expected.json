@@ -1,0 +1,27 @@
+[
+  {
+    "case": "List direct sites in headers and both languages, including repeated directives",
+    "input": {"target_name": "data.h"},
+    "columns": ["header", "includer_file", "beg_line", "beg_col"],
+    "rows": [
+      ["data.h", "cache.c", 2, 3],
+      ["data.h", "cache.c", 3, 1],
+      ["data.h", "cache.cpp", 1, 1],
+      ["data.h", "view.h", 2, 1]
+    ]
+  },
+  {
+    "case": "A transitive include adds no direct site",
+    "input": {"target_name": "view.h"},
+    "columns": ["header", "includer_file", "beg_line", "beg_col"],
+    "rows": [
+      ["view.h", "cache.c", 1, 1]
+    ]
+  },
+  {
+    "case": "A skipped include adds no site",
+    "input": {"target_name": "missing.h"},
+    "columns": ["header", "includer_file", "beg_line", "beg_col"],
+    "rows": []
+  }
+]

@@ -1,0 +1,42 @@
+[
+  {
+    "case": "Continuation lines produce one body and the full source span",
+    "input": {"target_name": "ENCODE"},
+    "columns": ["name", "kind", "body", "file", "beg_line", "end_line"],
+    "rows": [
+      ["ENCODE", "function", "((a) + (b))", "config.c", 1, 3]
+    ]
+  },
+  {
+    "case": "Redefinitions and a C++ definition keep separate locations",
+    "input": {"target_name": "SIZE"},
+    "columns": ["name", "kind", "body", "file", "beg_line", "end_line"],
+    "rows": [
+      ["SIZE", "object", "16", "config.c", 8, 8],
+      ["SIZE", "object", "32", "config.c", 10, 10],
+      ["SIZE", "object", "64", "config.cpp", 1, 1]
+    ]
+  },
+  {
+    "case": "Definitions in a skipped branch are absent",
+    "input": {"target_name": "UNUSED"},
+    "columns": ["name", "kind", "body", "file", "beg_line", "end_line"],
+    "rows": []
+  },
+  {
+    "case": "An empty replacement list has an empty body",
+    "input": {"target_name": "ENABLED"},
+    "columns": ["name", "kind", "body", "file", "beg_line", "end_line"],
+    "rows": [
+      ["ENABLED", "object", "", "config.c", 4, 4]
+    ]
+  },
+  {
+    "case": "Variadic parameters preserve spelling and token spacing",
+    "input": {"target_name": "TRACE"},
+    "columns": ["name", "kind", "body", "file", "beg_line", "end_line"],
+    "rows": [
+      ["TRACE", "function", "fmt, __VA_ARGS__", "config.cpp", 2, 2]
+    ]
+  }
+]

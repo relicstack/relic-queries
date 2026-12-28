@@ -1,0 +1,13 @@
+[
+  {
+    "case": "Exempt exhaustive enums with aliases and scoped enums, and keep nested defaults local.",
+    "columns": ["func", "file", "beg_line", "end_line", "beg_col"],
+    "rows": [
+      ["nested", "sample.c", 7, 10, 5],
+      ["nested", "sample.c", 11, 11, 5],
+      ["nested", "sample.c", 11, 11, 22],
+      ["partial", "sample.c", 14, 14, 5],
+      ["update", "sample.cpp", 4, 4, 5]
+    ]
+  }
+]

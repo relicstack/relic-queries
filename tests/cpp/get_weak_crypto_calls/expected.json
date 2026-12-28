@@ -1,0 +1,17 @@
+[
+  {
+    "case": "Match exact RNG names and complete legacy crypto tokens across case variants, excluding lookalikes",
+    "columns": ["callee_name", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["MD5_Init", "legacy.c", 6, 5],
+      ["rand", "legacy.c", 9, 11],
+      ["rand", "legacy.c", 9, 25],
+      ["SHA1_Update", "legacy.cpp", 5, 5],
+      ["rand_r", "legacy.c", 15, 11],
+      ["mbedtls_md5", "legacy.c", 16, 5],
+      ["mbedtls_md5_init", "legacy.c", 17, 5],
+      ["crypto_Rc4_apply", "legacy.cpp", 13, 5],
+      ["crypto_3DES", "legacy.cpp", 14, 5]
+    ]
+  }
+]

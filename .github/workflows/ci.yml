@@ -1,0 +1,48 @@
+name: Query CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: query-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-queries:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the compatible engine
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: relicstack/relic
+          ref: refs/tags/v0.1.0
+          persist-credentials: false
+      - name: Check out the proposed query library
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: queries
+          persist-credentials: false
+      - name: Build the engine with these queries
+        run: |
+          if [[ -n "$(find queries -type l -print -quit)" ]]; then
+            echo "::error::The query checkout must not contain symbolic links."
+            exit 1
+          fi
+          test -f queries/lib/stdlib.dl
+          test -f queries/queries/get_loops.dl
+          docker build --tag relic-query-ci .
+      # Proposals contain executable Datalog. Run only the pinned engine's
+      # test driver. Keep host credentials, mounts, and network out of the run.
+      - name: Run smoke tests and check expected query results
+        run: |
+          docker run --rm --network none --cap-drop ALL --user 65534:65534 \
+            --read-only --tmpfs /tmp:rw,nosuid,nodev,size=1g \
+            --security-opt no-new-privileges --pids-limit 512 --memory 4g \
+            --env RELIC_SKIP_BUILD=1 \
+            --entrypoint /relic/scripts/test.sh relic-query-ci

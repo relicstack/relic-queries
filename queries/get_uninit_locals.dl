@@ -1,0 +1,98 @@
+// get_uninit_locals: report reads of uninitialized automatic locals.
+// An earlier assignment in the same block can establish initialization.
+// This is a syntactic check. It does not prove that all paths reach a write.
+#include "lib/stdlib.dl"
+
+.decl candidate(var:Id)
+candidate(var) :-
+    variables(var, _, "Local", _, _),
+    !var_inits(var, _, _),
+    !decl_specifiers(var, "static"),
+    !decl_specifiers(var, "extern").
+
+// Identify a local or one of its fields. A pointer used as a base in p->f
+// still needs its own value, so do not strip a pointer load here.
+.decl local_object(expr:Id, var:Id, field:Id)
+local_object(ref, var, 0) :-
+    candidate(var),
+    decl_refs_var(ref, var, _).
+local_object(paren, var, field) :-
+    exprs(paren, "ParenExpr", _),
+    expr_child(paren, child, 0, _),
+    local_object(child, var, field).
+local_object(member, var, field) :-
+    member_refs(member, field, _),
+    expr_child(member, base, 0, _),
+    local_object(base, var, _).
+local_object(subscript, var, subscript) :-
+    subscript_refs(subscript, var, _, _),
+    candidate(var),
+    variables(var, _, _, type_id, _),
+    array_sizes(type_id, _, _, _).
+
+// Clang emits a load when code reads a value. A plain assignment target,
+// &x, and an array that decays to a pointer do not load the value.
+.decl local_read(expr:Id, var:Id, field:Id)
+local_read(load, var, field) :-
+    casts(load, "LValueToRValue", operand, _),
+    local_object(operand, var, field).
+local_read(target, var, field) :-
+    modifies(target, _, _, _),
+    local_object(target, var, field).
+
+// Only count direct statements as writes. A write inside an if may not run.
+// A call with &x as an argument is a possible out-parameter initialization.
+.decl local_write(stmt:Id, var:Id, field:Id)
+local_write(stmt, var, field) :-
+    exprs(stmt, "Assign", _),
+    expr_child(stmt, lhs, 0, _),
+    local_object(lhs, var, field).
+local_write(call, var, field) :-
+    call_args(call, _, addr, _),
+    exprs(addr, "AddrOf", _),
+    expr_child(addr, operand, 0, _),
+    local_object(operand, var, field).
+
+// For array elements compare folded indexes, since each subscript has its
+// own expression ID. Unknown indexes cannot prove a matching write.
+.decl same_index(first:Id, second:Id)
+same_index(first, second) :-
+    subscript_refs(first, var, i, _),
+    subscript_refs(second, var, j, _),
+    const_values(i, value, _),
+    const_values(j, value, _).
+
+.decl matching_write(read_id:Id, write_id:Id)
+matching_write(read_id, write_id) :-
+    local_read(read_id, var, _),
+    local_write(write_id, var, 0).
+matching_write(read_id, write_id) :-
+    local_read(read_id, var, field),
+    local_write(write_id, var, written_field),
+    (written_field = field ; same_index(written_field, field)).
+
+.decl written_before(read_id:Id)
+written_before(read_id) :-
+    matching_write(read_id, write_id),
+    blockscope(block, _, _),
+    stmt_child(block, write_id, i, _),
+    stmt_child(block, stmt, j, _),
+    i < j,
+    descendant_or_self(stmt, read_id).
+
+.decl unevaluated_read(read_id:Id)
+unevaluated_read(read_id) :-
+    exprs(parent, "UnaryExprOrTypeTraitExpr", _),
+    descendant(parent, read_id).
+
+.decl result(enclosing_func:symbol, type:symbol, var_name:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number)
+.output result
+
+result(enclosing_func, type, var_name, file, beg_line, end_line, beg_col) :-
+    local_read(read_id, var_id, _),
+    !unevaluated_read(read_id),
+    !written_before(read_id),
+    variables(var_id, var_name, "Local", type_id, enclosing_func_id),
+    types(type_id, type),
+    functions(enclosing_func_id, enclosing_func, _, _),
+    get_location(var_id, file, beg_line, end_line, beg_col, _).

@@ -1,0 +1,12 @@
+// get_loops: every loop (for, while, do-while, range-for) in the codebase, with
+// the enclosing function and its location.
+#include "lib/stdlib.dl"
+
+.decl result(func:symbol, kind:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number)
+.output result
+
+result(func, kind, file, beg_line, end_line, beg_col) :-
+    is_loop(loop_id, kind, func_id),
+    functions(func_id, func, _, _),
+    locations(loop_id, file_id, beg_line, beg_col, end_line, _),
+    files(file_id, file).

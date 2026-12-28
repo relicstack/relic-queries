@@ -1,0 +1,17 @@
+// get_free_sites: every deallocation call in the codebase, with the freed
+// argument. Pairs with get_alloc_sites to triage use-after-free / double-free.
+#include "lib/stdlib.dl"
+
+// the free family, from data/cpp/dealloc_func.facts.
+.decl dealloc_func(name:symbol)
+.input dealloc_func
+
+.decl result(free_func:symbol, file:symbol, beg_line:number, end_line:number, freed:symbol, beg_col:number)
+.output result
+
+result(callee_name, file, beg_line, end_line, freed, beg_col) :-
+    call_get_target(call_id, callee_id),   // direct or resolved fn-pointer call
+    functions(callee_id, callee_name, _, _),
+    dealloc_func(callee_name),
+    get_location(call_id, file, beg_line, end_line, beg_col, _),
+    call_arg_text(call_id, 0, freed).

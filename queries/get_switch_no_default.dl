@@ -1,0 +1,50 @@
+// get_switch_no_default: switch statements with no `default:` case, with the
+// enclosing function and location. Unhandled enum values fall through silently.
+#include "lib/stdlib.dl"
+
+// Clang promotes the controlling expression to an integer. Follow implicit
+// casts and parentheses only, so an enum in an arithmetic operand does not
+// make the entire expression an enum.
+.decl switch_operand(switch_id:Id, operand:Id)
+switch_operand(switch_id, operand) :- switch_cond(switch_id, operand, _).
+switch_operand(switch_id, child) :-
+    switch_operand(switch_id, parent),
+    (exprs(parent, "ImplicitCastExpr", _) ; exprs(parent, "ParenExpr", _)),
+    expr_child(parent, child, 0, _).
+
+.decl switch_enum(switch_id:Id, enum_id:Id)
+switch_enum(switch_id, enum_id) :-
+    switch_operand(switch_id, operand),
+    expr_types(operand, enum_id, _, _),
+    user_types(enum_id, "Enum").
+
+// Compare values rather than names. Two enumerators may have the same value.
+.decl handled(switch_id:Id, value:symbol)
+handled(switch_id, value) :-
+    switch_case(switch_id, label, _),
+    stmts(label, "CaseStmt", _),
+    stmt_child(label, expr, 0, _),
+    const_values(expr, value, _).
+
+.decl missing_case(switch_id:Id)
+missing_case(switch_id) :-
+    switch_enum(switch_id, enum_id),
+    enum_constants(_, _, value, enum_id, _),
+    !handled(switch_id, value).
+
+.decl exhaustive_enum(switch_id:Id)
+exhaustive_enum(switch_id) :-
+    switch_enum(switch_id, enum_id),
+    enum_constants(_, _, _, enum_id, _),
+    !missing_case(switch_id).
+
+.decl result(func:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number)
+.output result
+
+result(func, file, beg_line, end_line, beg_col) :-
+    is_switch(switch_id, func_id),
+    !switch_has_default(switch_id, _),
+    !exhaustive_enum(switch_id),
+    functions(func_id, func, _, _),
+    locations(switch_id, file_id, beg_line, beg_col, end_line, _),
+    files(file_id, file).

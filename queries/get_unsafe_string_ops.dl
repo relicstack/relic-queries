@@ -1,0 +1,16 @@
+// get_unsafe_string_ops: every call in the codebase to a banned / dangerous C
+// string or memory API. First-pass triage for classic buffer-overflow bugs.
+#include "lib/stdlib.dl"
+
+// banned APIs, from data/cpp/unsafe_string_func.facts.
+.decl unsafe_func(name:symbol)
+.input unsafe_func(filename="unsafe_string_func.facts")
+
+.decl result(callee_name:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number)
+.output result
+
+result(callee_name, file, beg_line, end_line, beg_col) :-
+    call_get_target(call_id, callee_id),   // direct or resolved fn-pointer call
+    functions(callee_id, callee_name, _, _),
+    unsafe_func(callee_name),
+    get_location(call_id, file, beg_line, end_line, beg_col, _).

@@ -1,0 +1,34 @@
+[
+  {
+    "case": "Keep both same-line calls and the callback call",
+    "input": {"target_name": "emit"},
+    "columns": ["caller", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["send_pair", "example.c", 3, 5],
+      ["send_pair", "example.c", 3, 14],
+      ["publish", "example.c", 10, 5]
+    ]
+  },
+  {
+    "case": "Retain the recursive call site",
+    "input": {"target_name": "retry"},
+    "columns": ["caller", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["retry", "example.c", 6, 12]
+    ]
+  },
+  {
+    "case": "Ignore uncalled definitions",
+    "input": {"target_name": "idle"},
+    "columns": ["caller", "file", "beg_line", "beg_col"],
+    "rows": []
+  },
+  {
+    "case": "Find the caller in a C++ namespace",
+    "input": {"target_name": "write"},
+    "columns": ["caller", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["flush", "example.cpp", 3, 16]
+    ]
+  }
+]

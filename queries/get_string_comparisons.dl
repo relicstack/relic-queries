@@ -1,0 +1,18 @@
+// get_string_comparisons: every strcmp/strncmp/memcmp/... call in the codebase,
+// one row per argument (position + text). Auth-bypass and cert-compare bugs
+// cluster here; get_unsafe_string_ops skips them because they are "safe" APIs.
+#include "lib/stdlib.dl"
+
+// the compare family, from data/cpp/string_cmp_func.facts.
+.decl cmp_func(name:symbol)
+.input cmp_func(filename="string_cmp_func.facts")
+
+.decl result(callee_name:symbol, file:symbol, beg_line:number, end_line:number, arg_pos:number, arg_text:symbol, beg_col:number)
+.output result
+
+result(callee_name, file, beg_line, end_line, arg_pos, arg_text, beg_col) :-
+    call_get_target(call_id, callee_id),   // direct or resolved fn-pointer call
+    functions(callee_id, callee_name, _, _),
+    cmp_func(callee_name),
+    get_location(call_id, file, beg_line, end_line, beg_col, _),
+    call_arg_text(call_id, arg_pos, arg_text).

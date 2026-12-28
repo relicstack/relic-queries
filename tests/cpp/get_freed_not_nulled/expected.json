@@ -1,0 +1,21 @@
+[
+  {
+    "case": "Require clearing the same variable or object field before an intervening use or exit.",
+    "columns": ["func", "freed", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["conditional", "p", "sample.c", 11, 5],
+      ["conditional_zero", "p", "sample.c", 15, 5],
+      ["release", "p", "sample.c", 19, 12],
+      ["early_exit", "p", "sample.c", 27, 5],
+      ["clear_before", "p", "sample.c", 34, 5],
+      ["wrong_object", "a->data", "sample.c", 39, 5],
+      ["wrong_field", "a->data", "sample.c", 43, 5],
+      ["conditional_field", "b.data", "sample.c", 56, 5],
+      ["rebind", "a->data", "sample.c", 60, 5],
+      ["abandon", "p", "sample.cpp", 7, 5],
+      ["use_before_clear", "p", "sample.cpp", 16, 5],
+      ["wrong_object", "this->data", "sample.cpp", 28, 9],
+      ["abandon", "data", "sample.cpp", 32, 9]
+    ]
+  }
+]

@@ -1,0 +1,18 @@
+// get_memcpy_like_calls: every memcpy/memmove/memset/... call in the codebase,
+// one row per argument (position + text). Argument 0 is the destination, 1 the
+// source or fill value, 2 the length - the classic buffer-overflow shape.
+#include "lib/stdlib.dl"
+
+// the memcpy family, from data/cpp/memcpy_func.facts.
+.decl memcpy_func(name:symbol)
+.input memcpy_func
+
+.decl result(callee_name:symbol, file:symbol, beg_line:number, end_line:number, arg_pos:number, arg_text:symbol, beg_col:number)
+.output result
+
+result(callee_name, file, beg_line, end_line, arg_pos, arg_text, beg_col) :-
+    call_get_target(call_id, callee_id),   // direct or resolved fn-pointer call
+    functions(callee_id, callee_name, _, _),
+    memcpy_func(callee_name),
+    get_location(call_id, file, beg_line, end_line, beg_col, _),
+    call_arg_text(call_id, arg_pos, arg_text).

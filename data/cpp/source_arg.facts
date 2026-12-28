@@ -1,0 +1,6 @@
+fgets	0	0
+read	1	0
+recv	1	0
+scanf	1	1
+fscanf	2	1
+sscanf	2	1

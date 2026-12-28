@@ -1,0 +1,29 @@
+[
+  {
+    "case": "Keep index, pointer and right-hand reads. Exclude shadowed names, stores and references that only take addresses.",
+    "columns": ["var", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["index_g", "nested.c", 9, 13],
+      ["index_g", "nested.c", 10, 19],
+      ["current", "nested.c", 11, 5],
+      ["pointer", "nested.c", 12, 5],
+      ["index_g", "nested.c", 12, 13],
+      ["page", "nested.c", 13, 5],
+      ["index_g", "nested.c", 13, 26],
+      ["index_g", "nested.c", 14, 5],
+      ["numbers", "nested.c", 14, 25],
+      ["index_g", "nested.c", 20, 22],
+      ["pointer", "nested.c", 21, 11],
+      ["index_g", "nested.c", 21, 19],
+      ["current", "nested.c", 22, 11],
+      ["row", "nested.cpp", 7, 10],
+      ["selected", "nested.cpp", 8, 5],
+      ["grid", "nested.cpp", 8, 25],
+      ["row", "nested.cpp", 11, 18],
+      ["counter", "sample.c", 7, 14],
+      ["total", "sample.c", 8, 12],
+      ["total", "sample.c", 8, 20],
+      ["pending", "sample.cpp", 4, 15]
+    ]
+  }
+]

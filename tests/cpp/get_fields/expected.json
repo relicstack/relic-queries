@@ -1,0 +1,55 @@
+[
+  {
+    "case": "Show alignment padding between byte fields and integers",
+    "input": {"target_name": "Header"},
+    "columns": ["record_name", "field_index", "name", "field_type", "byte_offset", "bit_offset", "bit_width", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["struct Header", 0, "version", "unsigned char", 0, 0, -1, "example.c", 2, 5],
+      ["struct Header", 1, "flags", "unsigned char", 1, 0, -1, "example.c", 3, 5],
+      ["struct Header", 2, "length", "unsigned int", 4, 0, -1, "example.c", 4, 5]
+    ]
+  },
+  {
+    "case": "Accept the full tag spelling",
+    "input": {"target_name": "struct Header"},
+    "columns": ["record_name", "field_index", "name", "field_type", "byte_offset", "bit_offset", "bit_width", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["struct Header", 0, "version", "unsigned char", 0, 0, -1, "example.c", 2, 5],
+      ["struct Header", 1, "flags", "unsigned char", 1, 0, -1, "example.c", 3, 5],
+      ["struct Header", 2, "length", "unsigned int", 4, 0, -1, "example.c", 4, 5]
+    ]
+  },
+  {
+    "case": "Union fields share the same starting offset",
+    "input": {"target_name": "Word"},
+    "columns": ["record_name", "field_index", "name", "field_type", "byte_offset", "bit_offset", "bit_width", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["union Word", 0, "raw", "unsigned int", 0, 0, -1, "example.c", 6, 14],
+      ["union Word", 1, "bytes", "unsigned char[4]", 0, 0, -1, "example.c", 6, 32]
+    ]
+  },
+  {
+    "case": "Report widths and offsets of adjacent bit fields",
+    "input": {"target_name": "Flags"},
+    "columns": ["record_name", "field_index", "name", "field_type", "byte_offset", "bit_offset", "bit_width", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["struct Flags", 0, "ready", "unsigned int", 0, 0, 1, "example.c", 7, 16],
+      ["struct Flags", 1, "code", "unsigned int", 0, 1, 3, "example.c", 7, 40]
+    ]
+  },
+  {
+    "case": "Exclude an incomplete declaration",
+    "input": {"target_name": "Empty"},
+    "columns": ["record_name", "field_index", "name", "field_type", "byte_offset", "bit_offset", "bit_width", "file", "beg_line", "beg_col"],
+    "rows": []
+  },
+  {
+    "case": "Exclude methods from the C++ field layout",
+    "input": {"target_name": "Point"},
+    "columns": ["record_name", "field_index", "name", "field_type", "byte_offset", "bit_offset", "bit_width", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["struct Point", 0, "x", "int", 0, 0, -1, "example.cpp", 2, 5],
+      ["struct Point", 1, "y", "int", 4, 0, -1, "example.cpp", 3, 5]
+    ]
+  }
+]

@@ -1,0 +1,18 @@
+[
+  {
+    "case": "Record direct writes and nested field and array stores, including reversed subscripts. Exclude pointer targets.",
+    "columns": ["var", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["numbers", "nested.c", 9, 5],
+      ["page", "nested.c", 10, 7],
+      ["numbers", "nested.c", 14, 13],
+      ["grid", "nested.cpp", 7, 5],
+      ["counter", "sample.c", 5, 7],
+      ["counter", "sample.c", 6, 6],
+      ["counter", "sample.c", 6, 19],
+      ["total", "sample.c", 7, 5],
+      ["pending", "sample.cpp", 5, 5],
+      ["pending", "sample.cpp", 6, 7]
+    ]
+  }
+]

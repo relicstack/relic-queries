@@ -1,0 +1,15 @@
+// List the arguments at each call to target_name, including resolved indirect
+// calls. The call ID groups the arguments at one site. Positions start at zero.
+#include "lib/stdlib.dl"
+
+.decl target_name(name:symbol)
+.input target_name
+
+.decl result(call_id:Id, callee:symbol, arg_pos:number, arg_text:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number)
+.output result
+
+result(call_id, callee, pos, text, file, beg_line, end_line, beg_col) :-
+    target_name(callee),
+    call_get_target_name(call_id, callee),
+    call_arg_text(call_id, pos, text),
+    get_location(call_id, file, beg_line, end_line, beg_col, _).

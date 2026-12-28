@@ -1,0 +1,13 @@
+[
+  {
+    "case": "Keep each active include directive, including a nested header and repeated includes",
+    "columns": ["name", "is_angled", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["config.h", 0, "image.c", 1, 1],
+      ["stddef.h", 1, "image.c", 2, 1],
+      ["types.h", 0, "config.h", 2, 1],
+      ["config.h", 0, "image.cpp", 1, 2],
+      ["config.h", 0, "image.cpp", 2, 1]
+    ]
+  }
+]

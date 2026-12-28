@@ -1,0 +1,16 @@
+// get_includers: which files include a given header. For each `#include` of the
+// target header, report the including file and the line the directive sits on.
+// Input: target_name (the header spelling(s) to search for, e.g. "stdio.h").
+#include "lib/stdlib.dl"
+
+// external input: the header spelling(s) to search for.
+.decl target_name(name:symbol)
+.input target_name
+
+.decl result(header:symbol, includer_file:symbol, beg_line:number, end_line:number, beg_col:number)
+.output result
+
+result(header, includer_file, beg_line, end_line, beg_col) :-
+    target_name(header),
+    includes(include_id, header, _, _, _),
+    get_location(include_id, includer_file, beg_line, end_line, beg_col, _).

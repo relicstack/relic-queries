@@ -1,0 +1,17 @@
+// get_callers_transitive: given a function name, list every function that can
+// reach it through the call graph (direct callers and their callers, ...), each
+// with its own definition location. Input: target_name (the callee to look up).
+#include "lib/stdlib.dl"
+
+.decl target_name(name:symbol)
+.input target_name
+
+.decl result(caller:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number)
+.output result
+
+result(caller, file, beg_line, end_line, beg_col) :-
+    transitive_caller(callee_id, caller_id),     // everything that reaches it
+    functions(callee_id, callee_name, _, _),        // the target function's id
+    target_name(callee_name),
+    functions(caller_id, caller, _, _),             // caller's name
+    get_location(caller_id, file, beg_line, end_line, beg_col, _). // caller's own definition site

@@ -1,0 +1,12 @@
+rand
+rand_r
+srand
+random
+srandom
+drand48
+lrand48
+mrand48
+mktemp
+tmpnam
+tempnam
+gets

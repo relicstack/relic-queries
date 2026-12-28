@@ -1,0 +1,15 @@
+struct Item { int count; int *cursor; };
+struct Page { struct Item slots[3]; };
+struct Page page;
+struct Item *current;
+int numbers[4], index_g;
+int *pointer;
+
+void store(void) {
+    numbers[index_g] = 1;
+    ((page).slots[index_g]).count++;
+    current->count = 2;
+    pointer[index_g] = 3;
+    page.slots[0].cursor[index_g] = 4;
+    index_g[numbers] += numbers[0];
+}

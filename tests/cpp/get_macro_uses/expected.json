@@ -1,0 +1,28 @@
+[
+  {
+    "case": "Count conditional references and repeated or multiline expansions, excluding a plain identifier",
+    "input": {"target_name": "SCALE"},
+    "columns": ["name", "kind", "file", "beg_line", "end_line", "beg_col"],
+    "rows": [
+      ["SCALE", "reference", "flags.c", 2, 2, 8],
+      ["SCALE", "expansion", "flags.c", 3, 3, 27],
+      ["SCALE", "expansion", "flags.c", 3, 3, 38],
+      ["SCALE", "reference", "flags.cpp", 2, 2, 13],
+      ["SCALE", "expansion", "flags.cpp", 4, 5, 23]
+    ]
+  },
+  {
+    "case": "An undefined name in ifndef is still referenced",
+    "input": {"target_name": "OPTIONAL"},
+    "columns": ["name", "kind", "file", "beg_line", "end_line", "beg_col"],
+    "rows": [
+      ["OPTIONAL", "reference", "flags.c", 5, 5, 9]
+    ]
+  },
+  {
+    "case": "A definition alone does not count as a use",
+    "input": {"target_name": "UNUSED"},
+    "columns": ["name", "kind", "file", "beg_line", "end_line", "beg_col"],
+    "rows": []
+  }
+]

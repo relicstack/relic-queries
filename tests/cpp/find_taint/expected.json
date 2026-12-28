@@ -1,0 +1,28 @@
+[
+  {
+    "case": "Track commands from returns and output buffers through variables, macros and matching fields while excluding unrelated arguments",
+    "columns": ["file", "line", "text"],
+    "rows": [
+      ["command.c", 7, "cmd"],
+      ["command.c", 8, "cmd"],
+      ["command.c", 12, "getenv(\"RUN\")"],
+      ["command.cpp", 5, "source()"],
+      ["fields.c", 10, "first.cmd"],
+      ["fields.c", 13, "second.label"],
+      ["fields.c", 14, "local.cmd"],
+      ["fields.c", 15, "a->cmd"],
+      ["outparams.c", 18, "line"],
+      ["outparams.c", 19, "data"],
+      ["outparams.c", 20, "payload"],
+      ["outparams.c", 21, "first"],
+      ["outparams.c", 22, "second"],
+      ["outparams.c", 23, "file_cmd"],
+      ["outparams.c", 24, "parsed"],
+      ["outparams.c", 25, "packet.cmd"],
+      ["outparams.c", 36, "\"true\" + offset"],
+      ["outparams.c", 42, "buf"],
+      ["request.cpp", 12, "req.command"],
+      ["request.cpp", 13, "req.fallback"]
+    ]
+  }
+]

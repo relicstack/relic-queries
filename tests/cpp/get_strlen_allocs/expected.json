@@ -1,0 +1,12 @@
+[
+  {
+    "case": "Follow copied lengths and mixed branches while excluding positive constant padding on either side.",
+    "columns": ["alloc_func", "strlen_call", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["malloc", "strlen", "sample.c", 9, 15],
+      ["calloc", "strlen", "sample.c", 10, 15],
+      ["malloc", "strlen", "sample.c", 11, 12],
+      ["malloc", "strlen", "sample.cpp", 7, 12]
+    ]
+  }
+]

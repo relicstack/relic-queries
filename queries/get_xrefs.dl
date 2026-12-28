@@ -1,0 +1,28 @@
+// get_xrefs: references to variables and functions selected by target_name.
+// The target ID distinguishes separate declarations with the same spelling.
+// An empty enclosing function name indicates a file-scope reference.
+#include "lib/stdlib.dl"
+
+.decl target_name(name:symbol)
+.input target_name
+
+.decl reference(expr:Id, target:Id, name:symbol, kind:symbol, owner:Id)
+reference(expr, target, name, kind, owner) :-
+    target_name(name),
+    variables(target, name, kind, _, _),
+    decl_refs_var(expr, target, owner).
+reference(expr, target, name, kind, owner) :-
+    target_name(name),
+    functions(target, name, kind, _),
+    decl_refs_func(expr, target, owner).
+
+.decl enclosing_func(owner:Id, name:symbol)
+enclosing_func(0, "").
+enclosing_func(owner, name) :- functions(owner, name, _, _).
+
+.decl result(name:symbol, target_id:Id, kind:symbol, func:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number)
+.output result
+result(name, target, kind, func, file, beg, end, col) :-
+    reference(expr, target, name, kind, owner),
+    enclosing_func(owner, func),
+    get_location(expr, file, beg, end, col, _).

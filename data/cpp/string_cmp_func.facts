@@ -1,0 +1,15 @@
+strcmp
+strncmp
+strcasecmp
+strncasecmp
+memcmp
+bcmp
+wcscmp
+wcsncmp
+g_ascii_strcasecmp
+g_strcmp0
+curl_strequal
+curl_strnequal
+Curl_strcasecompare
+Curl_strncasecompare
+Curl_safecmp

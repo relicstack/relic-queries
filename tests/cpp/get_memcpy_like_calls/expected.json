@@ -1,0 +1,36 @@
+[
+  {
+    "case": "Preserve each argument of copy, move and fill calls, including a zero length and a C++ array reference",
+    "columns": ["callee_name", "arg_pos", "arg_text", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["memcpy", 0, "dst", "move.c", 3, 5],
+      ["memcpy", 1, "src", "move.c", 3, 5],
+      ["memcpy", 2, "n", "move.c", 3, 5],
+      ["memmove", 0, "dst + 1", "move.c", 4, 5],
+      ["memmove", 1, "dst", "move.c", 4, 5],
+      ["memmove", 2, "n - 1", "move.c", 4, 5],
+      ["memset", 0, "dst", "move.c", 5, 5],
+      ["memset", 1, "0", "move.c", 5, 5],
+      ["memset", 2, "n", "move.c", 5, 5],
+      ["memset", 0, "dst", "move.c", 5, 24],
+      ["memset", 1, "1", "move.c", 5, 24],
+      ["memset", 2, "(size_t)0", "move.c", 5, 24],
+      ["memset", 0, "buffer", "move.cpp", 4, 5],
+      ["memset", 1, "0", "move.cpp", 4, 5],
+      ["memset", 2, "sizeof(buffer)", "move.cpp", 4, 5],
+      ["__builtin_memcpy", 0, "dst", "move.c", 7, 5],
+      ["__builtin_memcpy", 1, "src", "move.c", 7, 5],
+      ["__builtin_memcpy", 2, "n", "move.c", 7, 5],
+      ["__builtin_memmove", 0, "dst", "move.c", 8, 5],
+      ["__builtin_memmove", 1, "src", "move.c", 8, 5],
+      ["__builtin_memmove", 2, "n", "move.c", 8, 5],
+      ["__builtin_memset", 0, "buffer", "move.cpp", 5, 5],
+      ["__builtin_memset", 1, "1", "move.cpp", 5, 5],
+      ["__builtin_memset", 2, "4", "move.cpp", 5, 5],
+      ["__builtin___memcpy_chk", 0, "buffer", "move.cpp", 6, 5],
+      ["__builtin___memcpy_chk", 1, "\"abc\"", "move.cpp", 6, 5],
+      ["__builtin___memcpy_chk", 2, "4", "move.cpp", 6, 5],
+      ["__builtin___memcpy_chk", 3, "sizeof(buffer)", "move.cpp", 6, 5]
+    ]
+  }
+]

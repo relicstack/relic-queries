@@ -1,0 +1,12 @@
+// Include assignments and modifications of a global object or its subobjects.
+// A store through a global pointer changes its target, leaving the pointer intact.
+#include "lib/stdlib.dl"
+
+.decl result(var:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number)
+.output result
+
+result(var_name, file, beg_line, end_line, beg_col) :-
+    variables(var_id, var_name, "Global", _, _),
+    decl_refs_var(ref_id, var_id, _),
+    written_ref(ref_id),
+    get_location(ref_id, file, beg_line, end_line, beg_col, _).

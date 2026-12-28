@@ -1,0 +1,44 @@
+[
+  {
+    "case": "Separate shadowed parameters and file-scope references",
+    "input": {"target_name": "active"},
+    "columns": ["name", "kind", "func", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["active", "Global", "", "example.c", 2, 18],
+      ["active", "Global", "reset", "example.c", 3, 20],
+      ["active", "Parameter", "merge", "example.c", 4, 32],
+      ["active", "Parameter", "merge", "example.c", 4, 41]
+    ]
+  },
+  {
+    "case": "Include taking a function address and calling it",
+    "input": {"target_name": "reset"},
+    "columns": ["name", "kind", "func", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["reset", "Function", "", "example.c", 5, 26],
+      ["reset", "Function", "tick", "example.c", 6, 19]
+    ]
+  },
+  {
+    "case": "Exclude a declaration without uses",
+    "input": {"target_name": "unused"},
+    "columns": ["name", "kind", "func", "file", "beg_line", "beg_col"],
+    "rows": []
+  },
+  {
+    "case": "Report a namespace variable reference",
+    "input": {"target_name": "value"},
+    "columns": ["name", "kind", "func", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["value", "Global", "read", "example.cpp", 3, 21]
+    ]
+  },
+  {
+    "case": "Resolve a parameter use after an unnamed prototype",
+    "input": {"target_name": "input"},
+    "columns": ["kind", "func", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["Parameter", "normalize", "example.cpp", 6, 35]
+    ]
+  }
+]

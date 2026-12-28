@@ -1,0 +1,16 @@
+[
+  {
+    "case": "Classify each call by its nearest loop and keep repeated body calls separate.",
+    "columns": ["callee", "func", "role", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["next", "scan", "cond", "sample.c", 6, 12],
+      ["start", "scan", "init", "sample.c", 7, 22],
+      ["step", "scan", "inc", "sample.c", 7, 43],
+      ["visit", "scan", "body", "sample.c", 8, 13],
+      ["visit", "scan", "body", "sample.c", 8, 23],
+      ["visit", "scan", "body", "sample.c", 11, 8],
+      ["next", "scan", "cond", "sample.c", 11, 25],
+      ["consume", "walk", "body", "sample.cpp", 4, 9]
+    ]
+  }
+]

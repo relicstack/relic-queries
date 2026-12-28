@@ -1,0 +1,17 @@
+[
+  {
+    "case": "Recover macro arguments and preserve both same-line comparisons and the length argument",
+    "columns": ["callee_name", "arg_pos", "arg_text", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["strcmp", 0, "left", "match.c", 4, 9],
+      ["strcmp", 1, "right", "match.c", 4, 9],
+      ["strncmp", 0, "left", "match.c", 5, 12],
+      ["strncmp", 1, "\"key\"", "match.c", 5, 12],
+      ["strncmp", 2, "3", "match.c", 5, 12],
+      ["strcmp", 0, "a", "match.cpp", 4, 12],
+      ["strcmp", 1, "b", "match.cpp", 4, 12],
+      ["strcmp", 0, "b", "match.cpp", 4, 33],
+      ["strcmp", 1, "a", "match.cpp", 4, 33]
+    ]
+  }
+]

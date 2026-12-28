@@ -1,0 +1,46 @@
+// get_strlen_allocs: allocation sites in the codebase whose size argument
+// contains a strlen-family call - the classic off-by-one-NUL pattern
+// (`malloc(strlen(s))` forgets the +1).
+#include "lib/stdlib.dl"
+
+// families from data/cpp.
+.decl alloc_func(name:symbol)
+.input alloc_func
+
+.decl strlen_func(name:symbol)
+.input strlen_func
+
+// A positive constant on either side of + reserves space for the terminator.
+// const_values already folds expressions such as sizeof(char).
+.decl padded_length(expr_id:Id)
+padded_length(expr_id) :-
+    exprs(expr_id, "Add", _),
+    expr_child(expr_id, operand, _, _),
+    const_values(operand, value, _),
+    match("^[1-9][0-9]*$", value).
+
+// Follow each length through expressions and variable assignments. Stop at
+// padded additions so a separate unpadded branch can still give a result.
+.decl strlen_in(size_arg:Id, strlen_name:symbol)
+strlen_in(size_arg, strlen_name) :-
+    call_get_target_name(size_arg, strlen_name),
+    strlen_func(strlen_name).
+strlen_in(size_arg, strlen_name) :-
+    expr_child(size_arg, child, _, _),
+    !padded_length(size_arg),
+    strlen_in(child, strlen_name).
+strlen_in(size_arg, strlen_name) :-
+    decl_refs_var(size_arg, var_id, _),
+    var_gets_value(var_id, value_id),
+    strlen_in(value_id, strlen_name).
+
+.decl result(alloc_func:symbol, file:symbol, beg_line:number, end_line:number, strlen_call:symbol, beg_col:number)
+.output result
+
+result(callee_name, file, beg_line, end_line, strlen_name, beg_col) :-
+    call_get_target(call_id, callee_id),   // direct or resolved fn-pointer call
+    functions(callee_id, callee_name, _, _),
+    alloc_func(callee_name),
+    call_args(call_id, _, size_arg, _),
+    strlen_in(size_arg, strlen_name),
+    get_location(call_id, file, beg_line, end_line, beg_col, _).

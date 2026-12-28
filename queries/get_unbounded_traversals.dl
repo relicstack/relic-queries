@@ -1,0 +1,15 @@
+// get_unbounded_traversals: loops whose condition doesn't bound the iteration
+// (e.g. `while (*p)`, `for (;;)` with no length check), with the enclosing
+// function and location. Candidates for out-of-bounds reads on unterminated
+// buffers.
+#include "lib/stdlib.dl"
+
+.decl result(func:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number)
+.output result
+
+result(func, file, beg_line, end_line, beg_col) :-
+    is_loop(loop_id, _, func_id),
+    !loop_has_bounded_cond(loop_id),
+    functions(func_id, func, _, _),
+    locations(loop_id, file_id, beg_line, beg_col, end_line, _),
+    files(file_id, file).

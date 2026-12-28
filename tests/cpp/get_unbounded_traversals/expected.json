@@ -1,0 +1,23 @@
+[
+  {
+    "case": "Recognize required counter and pointer guards. Preserve sentinels, unchanged comparisons and unrelated conditions.",
+    "columns": ["func", "file", "beg_line", "end_line", "beg_col"],
+    "rows": [
+      ["traverse", "bounds.c", 7, 7, 5],
+      ["traverse", "bounds.c", 8, 8, 5],
+      ["traverse", "bounds.c", 9, 9, 5],
+      ["traverse", "bounds.c", 10, 10, 5],
+      ["traverse", "bounds.c", 11, 11, 5],
+      ["traverse", "bounds.c", 12, 12, 5],
+      ["traverse", "bounds.c", 13, 13, 5],
+      ["traverse", "bounds.c", 14, 14, 5],
+      ["advance", "bounds.cpp", 6, 6, 5],
+      ["advance", "bounds.cpp", 7, 7, 5],
+      ["scan", "sample.c", 2, 2, 5],
+      ["scan", "sample.c", 4, 4, 5],
+      ["scan", "sample.c", 5, 5, 5],
+      ["scan", "sample.c", 5, 5, 21],
+      ["skip", "sample.cpp", 3, 3, 5]
+    ]
+  }
+]

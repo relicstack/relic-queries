@@ -1,0 +1,640 @@
+#pragma once
+#include "schema/cpp.dl"
+
+// func_defs(func_id): function `func_id` has a definition (a body), not just a prototype.
+//   e.g. `int f() {...}` -> func_defs(f);  a header declaration -> nothing
+.decl func_defs(func_id:Id)
+func_defs(func_id) :-
+    func_decls(_, func_id, is_def),  // a declaration site of func_id
+    is_def = 1.                      // and that declaration is a definition (not just a prototype)
+
+// descendant(ancestor, node): node is nested anywhere below ancestor in the AST,
+// walking both the expression tree (expr_child) and the statement tree
+// (stmt_child), any number of steps down. Since stmt_child links a statement to
+// its child statements and expressions, this reaches through a whole function
+// body and across the seam into the expressions.
+//   e.g. in `malloc(strlen(s) + 1)` the `strlen(s)` call is a descendant of the
+//   `strlen(s) + 1` argument; the `return x;` inside `if (c) return x;` is a
+//   descendant of the `if`.
+.decl descendant(ancestor_id:Id, node_id:Id)
+descendant(ancestor_id, node_id) :- expr_child(ancestor_id, node_id, _, _).
+descendant(ancestor_id, node_id) :- stmt_child(ancestor_id, node_id, _, _).
+descendant(ancestor_id, node_id) :- expr_child(ancestor_id, mid_id, _, _), descendant(mid_id, node_id).
+descendant(ancestor_id, node_id) :- stmt_child(ancestor_id, mid_id, _, _), descendant(mid_id, node_id).
+
+// descendant_or_self(ancestor, node): like descendant, but a node also counts as
+// its own ancestor. Use this instead of descendant when the anchor node itself
+// should match - e.g. a braceless loop body IS the call statement
+// (`for (...) f();`), so loop_body gives back the call and a strict descendant
+// walk would miss it.
+.decl descendant_or_self(ancestor_id:Id, node_id:Id)
+descendant_or_self(ancestor_id, node_id) :- descendant(ancestor_id, node_id).
+descendant_or_self(node_id, node_id) :- stmts(node_id, _, _).
+descendant_or_self(node_id, node_id) :- exprs(node_id, _, _).
+
+// get_location(node_id, file, line, end_line, begin_column, end_column): where a node sits in the source.
+//   e.g. the call `system(p);` on line 7 -> ("taint.c", 7)
+// Use it to make a finding human-readable.
+.decl get_location(node_id:Id, file:symbol, line:number, end_line:number, begin_column:number, end_column:number)
+get_location(node_id, file_name, line, end_line, begin_column, end_column) :-
+    locations(node_id, file_id, line, begin_column, end_line, end_column),  // node's span: file id + begin/end line
+    files(file_id, file_name).                          // turn the file id into a name
+
+// object_ref(expr, ref): ref names the object that contains this lvalue.
+// Follow a field or array element back to its storage, preserving the
+// reference's own location. Stop at pointer loads, dereferences and indexes.
+.decl object_ref(expr:Id, ref:Id)
+object_ref(ref, ref) :- decl_refs_var(ref, _, _).
+object_ref(paren, ref) :-
+    exprs(paren, "ParenExpr", _),
+    expr_child(paren, inner, 0, _),
+    object_ref(inner, ref).
+object_ref(member, ref) :-
+    member_refs(member, _, _),
+    expr_child(member, base, 0, _),
+    expr_types(base, type_id, _, _),
+    !pointer_sizes(type_id, _, _),
+    object_ref(base, ref).
+object_ref(subscript, ref) :-
+    exprs(subscript, "ArraySubscriptExpr", _),
+    // Both a[i] and i[a] have an array-to-pointer conversion on the array.
+    expr_child(subscript, ptr, _, _),
+    casts(ptr, "ArrayToPointerDecay", array, 1),
+    object_ref(array, ref).
+
+.decl written_ref(ref:Id)
+written_ref(ref) :- assigns(lhs, _, _), object_ref(lhs, ref).
+written_ref(ref) :- modifies(lhs, _, _, _), object_ref(lhs, ref).
+
+// expr_get_target_var(expr_id, var_name): the variable an expression names.
+//   e.g. in `system(p);` the argument `p` -> var_name = "p"
+.decl expr_get_target_var(expr_id:Id, var_name:symbol)
+expr_get_target_var(expr_id, var_name) :-
+    decl_refs_var(expr_id, var_id, _),  // expr_id refers to variable var_id
+    variables(var_id, var_name, _, _, _).  // var_id's name is var_name
+expr_get_target_var(expr_id, var_name) :-
+    expr_child(expr_id, child_id, index, _),
+    !calls(expr_id, _, _, _),    // don't dig into a call's arguments
+    !exprs(expr_id, "UnaryExprOrTypeTraitExpr", _),  // sizeof, alignof
+    // In flag ? p : q, only p and q can supply the result.
+    (index != 0; !exprs(expr_id, "ConditionalOperator", _)),
+    expr_get_target_var(child_id, var_name).
+
+// get_expr_name(expr_id, name): the readable name behind an expression - either the
+// variable it mentions, or the function if it's a function id.
+//   e.g. the `p` in `system(p)` -> "p";   the `system` reference -> "system"
+.decl get_expr_name(expr_id:Id, name:symbol)
+get_expr_name(expr_id, name) :-
+    decl_refs_var(expr_id, var_id, _),  // expr_id refers to variable var_id
+    variables(var_id, name, _, _, _).     // use var_id's name
+get_expr_name(expr_id, name) :-
+    functions(expr_id, name, _, _).  // or: expr_id is a function id -> its name
+// fallback: a compound expression (cast, arithmetic, ...) has no name of its
+// own, so borrow the name of a sub-expression.  e.g. `(char *)p` -> "p"
+get_expr_name(expr_id, name) :-
+    expr_child(expr_id, child_id, _, _),
+    get_expr_name(child_id, name).
+
+// call_get_target(call_id, func_id): the callee of a call, whether named directly or
+// resolved from a function pointer. Join this instead of `calls` to include
+// indirect edges.
+.decl call_get_target(call_id:Id, func_id:Id)
+call_get_target(call_id, func_id) :-
+    calls(call_id, _, func_id, _),
+    func_id != 0.                     // direct calls (skip the 0 = indirect rows)
+call_get_target(call_id, func_id) :-
+    resolve_indirect_call(call_id, func_id).  // function-pointer calls resolved above
+
+// call_get_target_name(call_id, func_name): the function a call invokes.
+//   e.g. `system(p);` -> func_name = "system"
+.decl call_get_target_name(call_id:Id, func_name:symbol)
+call_get_target_name(call_id, func_name) :-
+    call_get_target(call_id, func_id),  // callee: direct or resolved indirect
+    functions(func_id, func_name, _, _).   // func_id's name is func_name
+
+// var_get_use(var_id, expr_id): an expression that reads a variable.
+//   e.g. the `p` inside `system(p)` is a use of variable p
+.decl var_get_use(var_id:Id, expr_id:Id)
+var_get_use(var_id, expr_id) :-
+    decl_refs_var(expr_id, var_id, _).    // expr_id is a reference to var_id (decl_refs_var, flipped view)
+
+// var_gets_value(var_id, expr_id): variable `var_id` receives its value from an
+// expression. One relation for every way a value enters a variable.
+.decl var_gets_value(var_id:Id, expr_id:Id)
+// 1. Initializer:  char *p = value;   (p gets value directly)
+var_gets_value(var_id, expr_id) :-
+    var_inits(var_id, expr_id, _).       // var_id declared with `= expr_id`
+// 2. Assignment:  p = value;   the left side is a *mention* of p (decl_refs_var),
+//    so resolve it to the variable, which then gets the right-hand value.
+var_gets_value(var_id, expr_id) :-
+    assigns(lhs_id, expr_id, _),         // `lhs_id = expr_id`
+    decl_refs_var(lhs_id, var_id, _).    // lhs_id is a reference to variable var_id
+// 3. Argument -> parameter (inter-procedural):  run(p)  passes `p` into run's
+//    parameter, so the parameter gets the argument's value.
+var_gets_value(param_id, arg_id) :-
+    calls(call_id, _, callee_id, _),    // this call goes to `callee_id`
+    call_args(call_id, index, arg_id, _),  // its argument at position `index` is `arg_id`
+    func_params(param_id, _, callee_id, index). // callee's parameter at that position is `param_id`
+// 4. Field access:  p->field = value;   the field member gets the value.
+//   e.g. `p->field = 3;`  ->  (field, 3)
+var_gets_value(member_var, expr_id) :-
+    assigns(lhs_id, expr_id, _),        // something is assigned: lhs = expr
+    member_refs(lhs_id, member_var, _). // and that lhs is a field access -> field member_var
+// 5. Array subscript:  arr[i] = value;   the array variable gets the value.
+//  e.g. `arr[i] = 3;`  ->  (arr, 3)
+var_gets_value(member_var, expr_id) :-
+    assigns(lhs_id, expr_id, _),           // something is assigned: lhs = expr
+    subscript_refs(lhs_id, member_var, _, _). // and that lhs is an array subscript -> array variable member_var
+// 6. Array initializer: all slots contribute possible values for arr[i].
+var_gets_value(array, value) :-
+    var_inits(array, agg, _),
+    element_inits(agg, value, _, _, _).
+
+// call_arg_text(call_id, pos, text): the source text of an argument at a call.
+//   e.g. `system(p)` -> (call, 0, "p")
+.decl call_arg_text(call_id:Id, pos:number, text:symbol)
+call_arg_text(call_id, pos, text) :-
+    call_args(call_id, pos, arg_id, _),    // argument at position pos
+    expr_text(arg_id, text, _).            // its readable name, if any
+call_arg_text(call_id, pos, "") :-
+    call_args(call_id, pos, arg_id, _),    // an argument with no resolvable name
+    !expr_text(arg_id, _, _).              // (e.g. an integer literal) -> empty text
+
+// call_get_arg(call_id, pos, var_name): the variable passed at an argument slot.
+//   e.g. `system(p);` -> (call, 0, "p")
+.decl call_get_arg(call_id:Id, pos:number, var_name:symbol)
+call_get_arg(call_id, pos, var_name) :-
+    call_args(call_id, pos, arg_id, _),        // argument at position pos is arg_id
+    expr_get_target_var(arg_id, var_name).  // that argument names variable var_name
+
+// var_passed_to(call_id, var_name, func_name): a variable handed to a named function.
+//   e.g. `system(p);` -> ("p" passed to "system")
+.decl var_passed_to(call_id:Id, var_name:symbol, func_name:symbol)
+var_passed_to(call_id, var_name, func_name) :-
+    call_get_target_name(call_id, func_name), // call targets function func_name
+    call_get_arg(call_id, _, var_name).       // and passes variable var_name as an argument
+
+// same_var(ref_a_id, ref_b_id): two mentions of the same variable.
+//   e.g. in  p = q; system(p);  the two `p`s are the same variable
+.decl same_var(ref_a_id:Id, ref_b_id:Id)
+same_var(ref_a_id, ref_b_id) :-
+    decl_refs_var(ref_a_id, var_id, _),    // ref_a_id refers to variable var_id
+    decl_refs_var(ref_b_id, var_id, _).    // ref_b_id refers to the same var_id
+
+// num_params(func_id, param_count): how many parameters a function has.
+//   e.g. `void run(char *cmd)` -> (run, 1)
+.decl num_params(func_id:Id, param_count:number)
+num_params(func_id, param_count) :-
+    functions(func_id, _, _, _),                          // ground func_id over every function
+    param_count = count : { func_params(_, _, func_id, _) }.   // then count its parameters
+
+// is_func_def(func_id, name): whether a function is defined in the source.
+.decl is_func_def(func_id:Id, name:symbol)
+is_func_def(func_id, name) :-
+    functions(func_id, name, _, _),
+    func_defs(func_id).
+
+// A function pointer can name a function directly or copy another pointer.
+// Field initializers can include Clang's implicit function-to-pointer cast.
+.decl fn_ptr_expr(expr_id:Id, func_id:Id)
+fn_ptr_expr(expr, func) :- decl_refs_func(expr, func, _).
+fn_ptr_expr(expr, func) :- decl_refs_var(expr, var, _), fn_ptr_value(var, func).
+fn_ptr_expr(expr, func) :- casts(expr, _, inner, 1), fn_ptr_expr(inner, func).
+fn_ptr_expr(expr, func) :-
+    exprs(expr, "AddrOf", _),
+    expr_child(expr, inner, 0, _),
+    decl_refs_func(inner, func, _).
+
+// fn_ptr_value(var_id, func_id): variable var_id can hold function func_id.
+.decl fn_ptr_value(var_id:Id, func_id:Id)
+fn_ptr_value(var_id, func_id) :-
+    var_gets_value(var_id, e),
+    fn_ptr_expr(e, func_id).
+
+// Keep s.cb and t.cb separate when the base object is known. A declaration
+// such as "struct S s = { .cb = other }" and later writes both supply values.
+.decl object_field_value(object:Id, field:Id, value:Id)
+object_field_value(object, field, value) :-
+    var_inits(object, agg, _),
+    field_inits(agg, value, field, _, _).
+object_field_value(object, field, value) :-
+    assigns(lhs, value, _),
+    member_refs(lhs, field, _),
+    expr_child(lhs, base, 0, _),
+    decl_refs_var(base, object, _).
+
+.decl member_call_value(call_id:Id, value:Id)
+member_call_value(call_id, value) :-
+    indirect_calls(call_id, member, _),
+    member_refs(member, field, _),
+    expr_child(member, base, 0, _),
+    decl_refs_var(base, object, _),
+    object_field_value(object, field, value).
+
+// resolve_indirect_call(call_id, func_id): an indirect call may go to func_id, worked
+// out from what its pointer can hold.
+//   e.g.  fp(3)  where fp can hold handler/other  ->  (call, handler), (call, other)
+.decl resolve_indirect_call(call_id:Id, func_id:Id)
+resolve_indirect_call(call_id, func_id) :-
+    indirect_calls(call_id, ptr_id, _),  // an indirect call dispatching through ptr_id
+    decl_refs_var(ptr_id, fp_var, _),    // ptr_id references pointer variable fp_var
+    fn_ptr_value(fp_var, func_id).    // which can hold func_id
+resolve_indirect_call(call_id, func_id) :-
+    member_call_value(call_id, value),
+    fn_ptr_expr(value, func_id).
+// For an unknown object (e.g. p->cb), retain field-wide assignment targets.
+resolve_indirect_call(call_id, func_id) :-
+    indirect_calls(call_id, ptr_id, _),
+    member_refs(ptr_id, fp_var, _),
+    !member_call_value(call_id, _),
+    fn_ptr_value(fp_var, func_id).
+resolve_indirect_call(call_id, func_id) :-
+    indirect_calls(call_id, ptr_id, _),   // an indirect call dispatching through ptr_id
+    subscript_refs(ptr_id, fp_var, _, _), // ptr_id references pointer array variable fp_var
+    fn_ptr_value(fp_var, func_id).       // which can hold func_id
+resolve_indirect_call(outer_call, target_function) :-
+    indirect_calls(outer_call, inner_call, _),
+    call_get_target(inner_call, returning_function),
+    returns(return_expr, returning_function),
+    decl_refs_func(return_expr, target_function, _).
+resolve_indirect_call(outer_call, target_function) :-
+    indirect_calls(outer_call, inner_call, _),
+    call_get_target(inner_call, returning_function),
+    returns(return_expr, returning_function),
+    decl_refs_var(return_expr, var_id, _),
+    fn_ptr_value(var_id, target_function).
+
+
+// transitive_callee(caller_id, callee_id): callee_id is called by caller_id, either
+// directly or indirectly through a chain of calls.  This is the transitive closure of
+// the call graph.  Use this to find all functions reachable from a given function.
+.decl transitive_callee(caller_id:Id, callee_id:Id)
+transitive_callee(caller_id, callee_id) :-
+    calls(call_id, caller_id, _, _),        // a call inside the target
+    call_get_target(call_id, callee_id).    // resolve indirect calls to their targets
+transitive_callee(caller_id, callee_id) :-
+    calls(call_id, caller_id, _, _),
+    call_get_target(call_id, intermediate_id),
+    transitive_callee(intermediate_id, callee_id).
+
+// transitive_caller(callee_id, caller_id): caller_id calls callee_id, either
+// directly or indirectly through a chain of calls.  This is the transitive closure of
+// the call graph.  Use this to find all functions that can reach a given function.
+.decl transitive_caller(callee_id:Id, caller_id:Id)
+transitive_caller(callee_id, caller_id) :-
+    calls(call_id, caller_id, _, _),        // a call inside caller_id
+    call_get_target(call_id, callee_id).    // that call targets callee_id (indirect too)
+transitive_caller(callee_id, caller_id) :-
+    calls(call_id, intermediate_id, _, _),  // intermediate_id makes a call
+    call_get_target(call_id, callee_id),    // directly to callee_id
+    transitive_caller(intermediate_id, caller_id). // and caller_id reaches intermediate_id
+
+// is_if_stmt(if_id): whether a statement is an if statement (including constexpr 
+// and consteval).
+.decl is_if_stmt(if_id:Id)
+is_if_stmt(if_id) :-
+    stmts(if_id, "IfStmt", _).
+is_if_stmt(if_id) :-
+    stmts(if_id, "ConstexprIfStmt", _).
+is_if_stmt(if_id) :-
+    stmts(if_id, "ConstevalIfStmt", _).
+is_if_stmt(if_id) :-
+    stmts(if_id, "NegatedConstevalIfStmt", _).
+
+// if_cond(if_id, cond_id): the condition of an if statement.
+//   e.g.  if (c) t; else e;  ->  if_cond(if, c)
+.decl if_cond(if_id:Id, cond_id:Id, enclosing_func:Id)
+if_cond(if_id, cond_id, enclosing_func) :-
+    is_if_stmt(if_id), 
+    stmt_role(if_id, cond_id, "cond", enclosing_func).
+
+// if_then(if_id, then_id): the then-branch of an if statement.
+//   e.g.  if (c) t; else e;  ->  if_then(if, t)
+.decl if_then(if_id:Id, then_id:Id, enclosing_func:Id)
+if_then(if_id, then_id, enclosing_func) :-
+    is_if_stmt(if_id),
+    stmt_role(if_id, then_id, "then", enclosing_func).
+
+// if_else(if_id, else_id): the else-branch of an if statement.  Only ifs that
+// have an else get a row.
+//   e.g.  if (c) t; else e;  ->  if_else(if, e)
+.decl if_else(if_id:Id, else_id:Id, enclosing_func:Id)
+if_else(if_id, else_id, enclosing_func) :-
+    is_if_stmt(if_id),
+    stmt_role(if_id, else_id, "else", enclosing_func).
+
+// if_init(if_id, init_id): the init statement of a C++17 if.  Only ifs that
+// have an init get a row.
+//   e.g.  if (int r = f(); r) ...  ->  if_init(if, `int r = f()`)
+.decl if_init(if_id:Id, init_id:Id, enclosing_func:Id)
+if_init(if_id, init_id, enclosing_func) :-
+    is_if_stmt(if_id),
+    stmt_role(if_id, init_id, "init", enclosing_func).
+
+// for_init(loop_id, init_id): the init clause of a for statement.
+//   e.g.  for (int i = 0; i < n; ++i) ...  ->  for_init(for, `int i = 0`)
+.decl for_init(loop_id:Id, init_id:Id, enclosing_func:Id)
+for_init(loop_id, init_id, enclosing_func) :-
+    stmts(loop_id, "ForStmt", _),
+    stmt_role(loop_id, init_id, "init", enclosing_func).
+
+// for_cond(loop_id, cond_id): the condition of a for statement.
+//   e.g.  for (int i = 0; i < n; ++i) ...  ->  for_cond(for, `i < n`)
+.decl for_cond(loop_id:Id, cond_id:Id, enclosing_func:Id)
+for_cond(loop_id, cond_id, enclosing_func) :-
+    stmts(loop_id, "ForStmt", _),
+    stmt_role(loop_id, cond_id, "cond", enclosing_func).
+
+// for_update(loop_id, update_id): the update clause of a for statement.
+//   e.g.  for (int i = 0; i < n; ++i) ...  ->  for_update(for, `++i`)
+.decl for_update(loop_id:Id, update_id:Id, enclosing_func:Id)
+for_update(loop_id, update_id, enclosing_func) :-
+    stmts(loop_id, "ForStmt", _),
+    stmt_role(loop_id, update_id, "inc", enclosing_func).
+
+// is_loop(loop_id): whether a statement is a loop (for, while, do-while).
+.decl is_loop(loop_id:Id, kind:symbol, enclosing_func:Id)
+is_loop(loop_id, "WhileStmt", enclosing_func) :-
+    stmts(loop_id, "WhileStmt", enclosing_func).
+is_loop(loop_id, "DoStmt", enclosing_func) :-
+    stmts(loop_id, "DoStmt", enclosing_func).
+is_loop(loop_id, "ForStmt", enclosing_func) :-
+    stmts(loop_id, "ForStmt", enclosing_func).
+is_loop(loop_id, "CXXForRangeStmt", enclosing_func) :-
+    stmts(loop_id, "CXXForRangeStmt", enclosing_func).
+
+// loop_cond(loop_id, cond_id): the condition of a loop statement.
+//   e.g.  while (c) ...  ->  loop_cond(loop, c)
+.decl loop_cond(loop_id:Id, cond_id:Id, enclosing_func:Id)
+loop_cond(loop_id, cond_id, enclosing_func) :-
+    is_loop(loop_id, _, _),
+    stmt_role(loop_id, cond_id, "cond", enclosing_func).
+
+// loop_body(loop_id, body_id): the body of a loop statement.
+//   e.g.  while (c) b;  ->  loop_body(loop, b)
+.decl loop_body(loop_id:Id, body_id:Id, enclosing_func:Id)
+loop_body(loop_id, body_id, enclosing_func) :-
+    is_loop(loop_id, _, _),
+    stmt_role(loop_id, body_id, "body", enclosing_func).
+
+// ordering_cmp(kind): the comparison kinds that bound a counter (<, <=, >, >=).
+// Check != separately because it can also compare against a sentinel.
+.decl ordering_cmp(kind:symbol)
+ordering_cmp("LT").
+ordering_cmp("LE").
+ordering_cmp("GT").
+ordering_cmp("GE").
+
+// A condition or one of its required conjuncts can limit iteration. A
+// comparison in a call argument or one arm of || does not guard the loop.
+.decl loop_guard(loop_id:Id, guard:Id)
+loop_guard(loop, cond) :- loop_cond(loop, cond, _).
+loop_guard(loop, child) :-
+    loop_guard(loop, guard),
+    (exprs(guard, "LAnd", _); exprs(guard, "ParenExpr", _); exprs(guard, "ImplicitCastExpr", _)),
+    expr_child(guard, child, _, _).
+
+// Match a counter or pointer itself. Stop at dereferences and subscripts
+// so that *p != sentinel stays distinct from p != end.
+.decl guard_var(expr:Id, var:Id)
+guard_var(ref, var) :- decl_refs_var(ref, var, _).
+guard_var(expr, var) :-
+    (exprs(expr, "ParenExpr", _); exprs(expr, "ImplicitCastExpr", _);
+     exprs(expr, "PreInc", _); exprs(expr, "PostInc", _);
+     exprs(expr, "PreDec", _); exprs(expr, "PostDec", _)),
+    expr_child(expr, inner, 0, _),
+    guard_var(inner, var).
+
+// Detect arithmetic updates including i++, i += step, and i = i + step.
+.decl step_target(target:Id)
+step_target(target) :-
+    modifies(target, amount, kind, _),
+    (kind = "inc"; kind = "dec"; kind = "+="; kind = "-="),
+    !const_values(amount, "0", _).
+step_target(target) :-
+    decl_refs_var(target, var, _),
+    assigns(target, value, _),
+    exprs(value, op, _),
+    (op = "Add"; op = "Sub"; op = "PointerAdd"; op = "PointerSub"),
+    expr_child(value, current, 0, _),
+    guard_var(current, var),
+    expr_child(value, amount, 1, _),
+    !const_values(amount, "0", _).
+
+// A for initializer runs once and cannot advance the comparison variable.
+.decl loop_step(loop:Id, var:Id)
+loop_step(loop, var) :-
+    is_loop(loop, _, _),
+    stmt_role(loop, part, role, _),
+    (role = "inc"; role = "body"; role = "cond"),
+    descendant_or_self(part, target),
+    step_target(target),
+    decl_refs_var(target, var, _).
+
+// These are syntactic bounds. They do not prove termination.
+.decl loop_has_bounded_cond(loop_id:Id)
+loop_has_bounded_cond(loop) :- is_loop(loop, "CXXForRangeStmt", _).
+loop_has_bounded_cond(loop) :-
+    loop_guard(loop, guard),
+    exprs(guard, kind, _),
+    ordering_cmp(kind).
+// An integer countdown checks the value itself. A pointer decrement in
+// *p-- still relies on the contents of the buffer to stop.
+loop_has_bounded_cond(loop) :-
+    loop_guard(loop, guard),
+    (exprs(guard, "PostDec", _); exprs(guard, "PreDec", _)),
+    expr_types(guard, type_id, _, _),
+    builtin_types(type_id, _, _, sign, _),
+    sign != "None".
+// Require progress on a compared variable. A fixed flag or a null-pointer
+// sentinel alone is not evidence that a buffer has an end bound.
+loop_has_bounded_cond(loop) :-
+    loop_guard(loop, guard),
+    exprs(guard, "NE", _),
+    expr_child(guard, lhs, i, _),
+    expr_child(guard, rhs, j, _),
+    i != j,
+    guard_var(lhs, counter),
+    guard_var(rhs, limit),
+    counter != limit,
+    loop_step(loop, counter).
+
+// is_switch(switch_id, enclosing_func): whether a statement is a switch.
+.decl is_switch(switch_id:Id, enclosing_func:Id)
+is_switch(switch_id, enclosing_func) :-
+    stmts(switch_id, "SwitchStmt", enclosing_func).
+
+// switch_cond(switch_id, cond_id): the condition of a switch statement.
+//   e.g.  switch (c) ...  ->  switch_cond(switch, c)
+.decl switch_cond(switch_id:Id, cond_id:Id, enclosing_func:Id)
+switch_cond(switch_id, cond_id, enclosing_func) :-
+    is_switch(switch_id, _),
+    stmt_role(switch_id, cond_id, "cond", enclosing_func).
+
+// switch_body(switch_id, body_id): the body of a switch statement.
+//   e.g.  switch (c) { ... }  ->  switch_body(switch, body)
+.decl switch_body(switch_id:Id, body_id:Id, enclosing_func:Id)
+switch_body(switch_id, body_id, enclosing_func) :-
+    is_switch(switch_id, _),
+    stmt_role(switch_id, body_id, "body", enclosing_func).
+
+// switch_case_any(switch_stmt, case_id): a case/default label belonging to a given
+// switch, including cases that are nested inside other switches.  Use this to find
+// all cases, then filter out the ones that are not the nearest switch with 
+// case_in_nested_switch.
+.decl switch_case_any(switch_stmt:Id, case_id:Id, enclosing_func:Id)
+switch_case_any(switch_stmt, case_id, enclosing_func) :-
+    switch_body(switch_stmt, body_id, enclosing_func),
+    descendant(body_id, case_id),
+    stmts(case_id, "CaseStmt", enclosing_func).
+switch_case_any(switch_stmt, case_id, enclosing_func) :-
+    switch_body(switch_stmt, body_id, enclosing_func),
+    descendant(body_id, case_id),
+    stmts(case_id, "DefaultStmt", enclosing_func).
+
+// case_in_nested_switch(switch_id, case_id): case_id is a case/default label
+// belonging to a nested switch statement inside the body of switch_id.  
+// This is used to filter out cases that are not the nearest switch, e.g. in:
+//   switch (x) {
+//     case 1:
+//       switch (y) {
+//         case 2: ...
+// case 2 is a case of the inner switch, not the outer one.
+.decl case_in_nested_switch(switch_id:Id, case_id:Id, enclosing_func:Id)
+case_in_nested_switch(switch_id, case_id, enclosing_func) :-
+    switch_body(switch_id, body_id, _),         // get the body of the outer switch
+    descendant(body_id, inner_switch_id),       // find a nested switch inside that body
+    switch_case_any(inner_switch_id, case_id, enclosing_func).  // and that nested switch has the case_id
+
+// switch_case(switch_id, case_id): a case/default label belonging to a given switch.
+//   e.g.  switch (x) { case 1: ... }  ->  (switch, case)
+.decl switch_case(switch_id:Id, case_id:Id, enclosing_func:Id)
+switch_case(switch_id, case_id, enclosing_func) :-
+    switch_case_any(switch_id, case_id, enclosing_func),
+    !case_in_nested_switch(switch_id, case_id, _).
+
+// switch_has_default(switch_stmt): whether a switch statement has a default case.
+.decl switch_has_default(switch_stmt:Id, enclosing_func:Id)
+switch_has_default(switch_stmt, enclosing_func) :-
+    switch_case(switch_stmt, case_id, _),
+    stmts(case_id, "DefaultStmt", enclosing_func).
+
+// ishandler(block_id): whether a block is a catch handler (C++ try/catch).
+// can be used to answer "is this dangerous code inside a catch handler?"
+.decl ishandler(block_id:Id)
+ishandler(block_id) :-
+    stmt_child(parent_id, block_id, _, _),
+    stmts(parent_id, "CXXCatchStmt", _).
+
+// node_in_block(block_id, node_id): node_id is nested inside block_id, either
+// directly or indirectly through other statements.
+.decl node_in_block(block_id:Id, node_id:Id)
+node_in_block(block_id, node_id) :-
+    blockscope(block_id, _, _),     // get the block scope
+    descendant(block_id, node_id).  // is node nested inside that block (any number of levels down)?
+
+// block_not_innermost(block_id, node_id): node_id is nested inside block_id, but
+// also inside a nested block within block_id.  This is used to filter out nodes that
+// are not in the innermost block, e.g. in:
+//   {
+//     int x = 0;  // x is in the innermost block
+//     {
+//       int y = 0;  // y is in a nested block, so not in the innermost block
+//     }
+//   }
+.decl block_not_innermost(block_id:Id, node_id:Id)
+block_not_innermost(block_id, node_id) :-
+    node_in_block(block_id, node_id),  // node is inside block
+    descendant(block_id, inner_block), // find a nested block inside that block
+    node_in_block(inner_block, node_id).  // and that inner block also contains the node
+
+// expr_block(expr_id, block_id): the innermost block that contains an expression.
+// For `if (c) { free(p); p = 0; }`, the block for the `free(p)` expression
+// is the braces after `if`, not the enclosing function body.
+.decl expr_block(expr_id:Id, block_id:Id)
+expr_block(expr_id, block_id) :-
+    node_in_block(block_id, expr_id),
+    !block_not_innermost(block_id, expr_id).
+
+// function_body(func_id, body_id): the body of a function.
+.decl function_body(func_id:Id, body_id:Id)
+function_body(func_id, body_id) :-
+    blockscope(body_id, 0, func_id).
+
+// function_entry_point(func_id, entry_id): the first statement in a function body.
+.decl function_entry_point(func_id:Id, entry_id:Id)
+function_entry_point(func_id, entry_id) :-
+    function_body(func_id, body_id),
+    stmt_child(body_id, entry_id, 0, _).
+
+// enclosing_block_chain(block_id, parent_id): the chain of blocks enclosing a block,
+// walking up the AST through parent blocks.
+.decl enclosing_block_chain(block_id:Id, parent_id:Id)
+enclosing_block_chain(block_id, parent_id)  :-
+    blockscope(block_id, parent_id, _),
+    parent_id != 0.
+enclosing_block_chain(block_id, grandparent_id)  :-
+    blockscope(block_id, parent_id, _),
+    enclosing_block_chain(parent_id, grandparent_id).
+
+// stmt_declares(stmt_id, var_id, enclosing_func): statement stmt_id declares
+// variable var_id.  A declaration with several variables gives several rows.
+//   e.g.  int x = 0, y;  ->  (stmt, x), (stmt, y)
+.decl stmt_declares(stmt_id:Id, var_id:Id, enclosing_func:Id)
+stmt_declares(stmt_id, var_id, enclosing_func) :-
+    decl_stmt_vars(stmt_id, _, var_id, enclosing_func).
+
+// block_locals(block_id, var_id, enclosing_func): variable var_id is declared
+// directly in block block_id (not in a nested block).
+//   e.g.  { int x; { int y; } }  ->  (outer, x), (inner, y)
+.decl block_locals(block_id:Id, var_id:Id, enclosing_func:Id)
+block_locals(block_id, var_id, enclosing_func) :-
+    blockscope(block_id, _, _),                       // block_id is a block
+    stmt_child(block_id, decl_stmt_id, _, _),         // a statement directly in it
+    stmt_declares(decl_stmt_id, var_id, enclosing_func).  // that declares var_id
+
+// goto_target(goto_id, label, target_id, enclosing_func): a goto and the labeled
+// statement it jumps to.
+//   e.g.  goto out;  ...  out: return;  ->  (goto, "out", label_stmt)
+.decl goto_target(goto_id:Id, label:symbol, target_id:Id, enclosing_func:Id)
+goto_target(goto_id, label, target_id, enclosing_func) :-
+    stmts(goto_id, "GotoStmt", _),
+    jump(goto_id, label, target_id, enclosing_func).
+
+// break_target(break_id, target_id, enclosing_func): a break and the loop or
+// switch it exits.
+//   e.g.  while (c) { break; }  ->  (break, while)
+.decl break_target(break_id:Id, target_id:Id, enclosing_func:Id)
+break_target(break_id, target_id, enclosing_func) :-
+    stmts(break_id, "BreakStmt", _),
+    jump(break_id, _, target_id, enclosing_func).
+
+// continue_target(continue_id, target_id, enclosing_func): a continue and the
+// loop it restarts (never a switch).
+//   e.g.  while (c) { continue; }  ->  (continue, while)
+.decl continue_target(continue_id:Id, target_id:Id, enclosing_func:Id)
+continue_target(continue_id, target_id, enclosing_func) :-
+    stmts(continue_id, "ContinueStmt", _),
+    jump(continue_id, _, target_id, enclosing_func).
+
+// Match the assignment itself. A nested assignment in `if (c) p = NULL;`
+// can leave p unchanged. Parentheses do not affect execution.
+.decl null_assign_target(expr:Id, var:Id)
+null_assign_target(expr, var) :-
+    assigns(expr, rhs, _),
+    decl_refs_var(expr, var, _),
+    const_values(rhs, "0", _).
+null_assign_target(paren, var) :-
+    exprs(paren, "ParenExpr", _),
+    expr_child(paren, inner, 0, _),
+    null_assign_target(inner, var).
+
+.decl null_assign_of(stmt_id:Id, var_id:Id)
+null_assign_of(stmt_id, var_id) :-
+    exprs(stmt_id, "Assign", _),
+    expr_child(stmt_id, lhs, 0, _),
+    null_assign_target(lhs, var_id).
+null_assign_of(paren, var_id) :-
+    exprs(paren, "ParenExpr", _),
+    expr_child(paren, inner, 0, _),
+    null_assign_of(inner, var_id).

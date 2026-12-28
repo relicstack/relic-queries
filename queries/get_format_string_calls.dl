@@ -1,0 +1,47 @@
+// List printf-family calls and the format expression at each site.
+// is_literal distinguishes an empty literal from a dynamic format string.
+#include "lib/stdlib.dl"
+
+.decl format_slot(name:symbol, pos:number)
+format_slot("printf", 0).
+format_slot("vprintf", 0).
+format_slot("fprintf", 1).
+format_slot("vfprintf", 1).
+format_slot("dprintf", 1).
+format_slot("vdprintf", 1).
+format_slot("sprintf", 1).
+format_slot("vsprintf", 1).
+format_slot("asprintf", 1).
+format_slot("vasprintf", 1).
+format_slot("snprintf", 2).
+format_slot("vsnprintf", 2).
+
+.decl literal_format(expr:Id, value:symbol)
+literal_format(expr, value) :-
+    exprs(expr, "StringLiteral", _),
+    const_values(expr, value, _).
+literal_format(expr, value) :-
+    (exprs(expr, "ParenExpr", _) ; exprs(expr, "ImplicitCastExpr", _)),
+    expr_child(expr, child, 0, _),
+    literal_format(child, value).
+
+.decl format_arg(call:Id, name:symbol, pos:number, arg:Id)
+format_arg(call, name, pos, arg) :-
+    call_get_target_name(call, name),
+    format_slot(name, pos),
+    call_args(call, pos, arg, _).
+
+.decl format_value(arg:Id, is_literal:number, value:symbol)
+format_value(arg, 1, value) :- literal_format(arg, value).
+format_value(arg, 0, "") :-
+    format_arg(_, _, _, arg),
+    !literal_format(arg, _).
+
+.decl result(callee:symbol, arg_pos:number, arg_text:symbol, is_literal:number, value:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number)
+.output result
+
+result(name, pos, text, is_literal, value, file, beg_line, end_line, beg_col) :-
+    format_arg(call, name, pos, arg),
+    call_arg_text(call, pos, text),
+    format_value(arg, is_literal, value),
+    get_location(call, file, beg_line, end_line, beg_col, _).

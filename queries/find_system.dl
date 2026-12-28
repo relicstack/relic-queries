@@ -1,0 +1,25 @@
+// find_system: every call to system(), its command text, and any variable
+// that supplies the command. A literal or a nested call has an empty name.
+// A quick, hardcoded sink check (no taint) - contrast with find_taint.
+#include "lib/stdlib.dl"
+
+.decl command_var(call:Id, name:symbol)
+command_var(c, name) :-
+    call_get_target_name(c, "system"),
+    call_get_arg(c, 0, name).
+command_var(c, "") :-
+    call_get_target_name(c, "system"),
+    !call_get_arg(c, 0, _).
+
+.decl findings(call:Id, file:symbol, line:number, name:symbol, command:symbol)
+.output findings
+
+findings(c, fname, line, vname, command) :-
+    command_var(c, vname),
+    call_arg_text(c, 0, command),
+    get_location(c, fname, line, _, _, _).
+// A call through an old-style declaration can have no argument at all.
+findings(c, fname, line, "", "") :-
+    call_get_target_name(c, "system"),
+    !call_args(c, 0, _, _),
+    get_location(c, fname, line, _, _, _).

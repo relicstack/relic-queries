@@ -1,0 +1,17 @@
+// get_callees_transitive: given a function name, list every function reachable
+// from it through the call graph (direct callees and their callees, ...), each
+// with its own definition location. Input: target_name (the caller to look up).
+#include "lib/stdlib.dl"
+
+.decl target_name(name:symbol)
+.input target_name
+
+.decl result(callee:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number)
+.output result
+
+result(callee, file, beg_line, end_line, beg_col) :-
+    transitive_callee(caller_id, callee_id),   // a call inside the target or a call inside a callee of the target
+    functions(caller_id, caller_name, _, _),
+    target_name(caller_name),
+    functions(callee_id, callee, _, _),
+    get_location(callee_id, file, beg_line, end_line, beg_col, _).

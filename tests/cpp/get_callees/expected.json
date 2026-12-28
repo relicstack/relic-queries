@@ -1,0 +1,60 @@
+[
+  {
+    "case": "Keep both calls on the same line",
+    "input": {"target_name": "direct"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["primary", "example.c", 4, 21],
+      ["primary", "example.c", 4, 33]
+    ]
+  },
+  {
+    "case": "Use the callback initialized on this object",
+    "input": {"target_name": "designated"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["backup", "example.c", 7, 5]
+    ]
+  },
+  {
+    "case": "Exclude callbacks from other object initializers",
+    "input": {"target_name": "configure"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["primary", "example.c", 11, 5]
+    ]
+  },
+  {
+    "case": "Include the targets from both array slots",
+    "input": {"target_name": "table"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["primary", "example.c", 15, 5],
+      ["backup", "example.c", 15, 5]
+    ]
+  },
+  {
+    "case": "Follow the call that returns a callback variable",
+    "input": {"target_name": "chained"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["backup", "example.c", 19, 22],
+      ["select_cb", "example.c", 19, 22]
+    ]
+  },
+  {
+    "case": "Exclude functions with no call sites",
+    "input": {"target_name": "idle"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": []
+  },
+  {
+    "case": "Distinguish overloaded calls by column",
+    "input": {"target_name": "start"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["notify", "example.cpp", 4, 16],
+      ["notify", "example.cpp", 4, 27]
+    ]
+  }
+]

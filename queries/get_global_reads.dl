@@ -1,0 +1,19 @@
+// Count references to global objects, excluding stores and uses that only
+// take an address. Indexes and pointer values remain reads.
+#include "lib/stdlib.dl"
+
+.decl address_ref(ref:Id)
+address_ref(ref) :-
+    exprs(addr, "AddrOf", _),
+    expr_child(addr, operand, 0, _),
+    object_ref(operand, ref).
+
+.decl result(var:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number)
+.output result
+
+result(var_name, file, beg_line, end_line, beg_col) :-
+    variables(var_id, var_name, "Global", _, _),
+    decl_refs_var(ref_id, var_id, _),
+    !written_ref(ref_id),
+    !address_ref(ref_id),
+    get_location(ref_id, file, beg_line, end_line, beg_col, _).

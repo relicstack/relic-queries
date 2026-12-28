@@ -1,0 +1,36 @@
+[
+  {
+    "case": "Report the common endpoint once across both routes",
+    "input": {"target_name": "send_packet"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["encode", "example.c", 1, 1],
+      ["queue", "example.c", 2, 1],
+      ["transmit", "example.c", 3, 1]
+    ]
+  },
+  {
+    "case": "Terminate on a cycle and include the reachable start",
+    "input": {"target_name": "reset"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["reset", "example.c", 8, 1],
+      ["retry", "example.c", 7, 1]
+    ]
+  },
+  {
+    "case": "Exclude an isolated definition",
+    "input": {"target_name": "idle"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": []
+  },
+  {
+    "case": "Walk a chain inside a C++ namespace",
+    "input": {"target_name": "clear"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["release", "example.cpp", 2, 1],
+      ["evict", "example.cpp", 3, 1]
+    ]
+  }
+]

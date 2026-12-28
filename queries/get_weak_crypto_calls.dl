@@ -1,0 +1,26 @@
+// get_weak_crypto_calls: every call in the codebase to a known-weak crypto
+// primitive, RNG, or temp-file API (MD5/SHA1/DES/RC4 families, rand/srandom,
+// mktemp/tmpnam, gets). First-pass CWE-327/328/330/377 scanner.
+#include "lib/stdlib.dl"
+
+// exact-name weak APIs (RNG / temp file / gets), from
+// data/cpp/weak_crypto_func.facts.
+.decl weak_func(name:symbol)
+.input weak_func(filename="weak_crypto_func.facts")
+
+// Match complete underscore-separated tokens in library names. For example,
+// mbedtls_md5 and SHA1_Update match, while DESTROY and SHA1ish do not.
+.decl weak_name(name:symbol)
+weak_name(name) :- weak_func(name).
+weak_name(name) :-
+    functions(_, name, _, _),
+    match("(.*_)?([Mm][Dd][45]|[Ss][Hh][Aa]1|3?[Dd][Ee][Ss]|[Rr][Cc][24]|[Bb][Ll][Oo][Ww][Ff][Ii][Ss][Hh])(_.*)?", name).
+
+.decl result(callee_name:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number)
+.output result
+
+result(callee_name, file, beg_line, end_line, beg_col) :-
+    call_get_target(call_id, callee_id),   // direct or resolved fn-pointer call
+    functions(callee_id, callee_name, _, _),
+    weak_name(callee_name),
+    get_location(call_id, file, beg_line, end_line, beg_col, _).

@@ -1,0 +1,17 @@
+memcpy
+memmove
+memset
+bcopy
+bzero
+memccpy
+wmemcpy
+wmemmove
+wmemset
+__builtin_memcpy
+__builtin_memmove
+__builtin_memset
+__builtin_bcopy
+__builtin_bzero
+__builtin___memcpy_chk
+__builtin___memmove_chk
+__builtin___memset_chk
