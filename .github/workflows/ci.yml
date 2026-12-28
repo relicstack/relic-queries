@@ -30,7 +30,7 @@ jobs:
         with:
           path: queries
           persist-credentials: false
-      - name: Build the engine with these queries
+      - name: Validate the proposed query checkout
         run: |
           if [[ -n "$(find queries -type l -print -quit)" ]]; then
             echo "::error::The query checkout must not contain symbolic links."
@@ -38,7 +38,40 @@ jobs:
           fi
           test -f queries/lib/stdlib.dl
           test -f queries/queries/get_loops.dl
-          docker build --tag relic-query-ci .
+
+      # Refresh network-backed inputs weekly. Only successful main runs save caches.
+      - name: Select cache generation
+        id: epoch
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Docker layers
+        id: layers
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/relic-layers
+          key: layers-v1-${{ runner.arch }}-${{ steps.epoch.outputs.week }}-${{ hashFiles('Dockerfile', '.dockerignore', 'Cargo.lock', 'Cargo.toml', 'crates/*/Cargo.toml', 'crates/**/*.rs', 'languages/cpp/extractor/CMakeLists.txt', 'languages/cpp/extractor/src/**') }}
+          restore-keys: layers-v1-${{ runner.arch }}-${{ steps.epoch.outputs.week }}-
+
+      - name: Build with cached Docker layers
+        env:
+          EXPORT_CACHE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.layers.outputs.cache-hit != 'true' }}
+        run: |
+          docker buildx create --use --driver docker-container \
+            --driver-opt image=moby/buildkit@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+          cache="$RUNNER_TEMP/relic-layers"
+          flags=()
+          if [[ -f "$cache/index.json" ]]; then
+            flags+=(--cache-from "type=local,src=$cache")
+          fi
+          if [[ "$EXPORT_CACHE" == true ]]; then
+            flags+=(--cache-to "type=local,dest=$cache-new,mode=max")
+          fi
+          docker buildx build --load "${flags[@]}" --tag relic-query-ci .
+          if [[ "$EXPORT_CACHE" == true ]]; then
+            if [[ -d "$cache" ]]; then mv "$cache" "$cache-old"; fi
+            mv "$cache-new" "$cache"
+          fi
+
       # Proposals contain executable Datalog. Run only the pinned engine's
       # test driver. Keep host credentials, mounts, and network out of the run.
       - name: Run smoke tests and check expected query results
@@ -48,3 +81,10 @@ jobs:
             --security-opt no-new-privileges --pids-limit 512 --memory 4g \
             --env RELIC_SKIP_BUILD=1 \
             --entrypoint /relic/scripts/test.sh relic-query-ci
+
+      - name: Save Docker layers
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.layers.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/relic-layers
+          key: ${{ steps.layers.outputs.cache-primary-key }}
