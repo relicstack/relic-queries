@@ -5,7 +5,7 @@
 First public preview for [relic v0.1.0](https://github.com/relicstack/relic/tree/v0.1.0)
 and schema version 1.
 
-- Explore C code with 34 queries. The [catalog](README.md#query-catalog)
+- Explore C code with 34 queries. The [catalog](CATALOG.md)
   documents the inputs and results for each query.
 - Follow direct calls and common function pointer patterns, including
   callbacks in struct and array initializers.
