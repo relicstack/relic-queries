@@ -1,2 +1,2 @@
-# Require maintainer review of CI, sign-off checks and ownership changes.
-/.github/ @shjala
+# All changes, including queries, policy data and workflows, need maintainer review.
+* @shjala
