@@ -12,9 +12,9 @@ Soufflé queries for exploring code with [Relic](https://github.com/relicstack/r
 
 ## Run a query
 
-Check out this repository as `queries/` under the
-[Relic engine](https://github.com/relicstack/relic) root. Run these
-commands from the engine root.
+Clone the [Relic engine](https://github.com/relicstack/relic) with
+`--recurse-submodules` to get its tested query revision in `queries/`.
+Run these commands from the engine root.
 
 ```sh
 make build
