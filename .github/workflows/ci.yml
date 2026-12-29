@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -17,14 +18,17 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
-      - name: Check out the compatible engine
+      - name: Check out the development engine
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: relicstack/relic
-          ref: refs/tags/v0.1.0
+          ref: refs/heads/main
           # Leave the engine pin uninitialized to test the proposed library.
           submodules: false
           persist-credentials: false
+      - name: Record the engine commit
+        run: |
+          echo "Engine commit: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
       - name: Check out the proposed query library
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,8 +40,8 @@ jobs:
             echo "::error::The query checkout must not contain symbolic links."
             exit 1
           fi
-          test -f queries/lib/stdlib.dl
-          test -f queries/queries/get_loops.dl
+          # An empty checkout would make Docker fetch the engine's pinned library.
+          test -n "$(find queries/queries -maxdepth 1 -type f -name '*.dl' -print -quit)"
 
       # Refresh network-backed inputs weekly. Only successful main runs save caches.
       - name: Select cache generation
@@ -72,7 +76,7 @@ jobs:
             mv "$cache-new" "$cache"
           fi
 
-      # Proposals contain executable Datalog. Run only the pinned engine's
+      # Proposals contain executable Datalog. Run only the engine's
       # test driver. Keep host credentials, mounts, and network out of the run.
       - name: Run smoke tests and check expected query results
         run: |
