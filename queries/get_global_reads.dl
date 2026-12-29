@@ -1,5 +1,5 @@
-// Count references to global objects, excluding stores and uses that only
-// take an address. Indexes and pointer values remain reads.
+// Count reads of global objects. Exclude stores, address-only references
+// and operands of fixed-size sizeof expressions.
 #include "lib/stdlib.dl"
 
 .decl address_ref(ref:Id)
@@ -16,4 +16,5 @@ result(var_name, file, beg_line, end_line, beg_col) :-
     decl_refs_var(ref_id, var_id, _),
     !written_ref(ref_id),
     !address_ref(ref_id),
+    !unevaluated_operand(ref_id),
     get_location(ref_id, file, beg_line, end_line, beg_col, _).

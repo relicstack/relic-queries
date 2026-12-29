@@ -1,6 +1,6 @@
 [
   {
-    "case": "Keep index, pointer and right-hand reads. Exclude shadowed names, stores and references that only take addresses.",
+    "case": "Keep value reads, including runtime array bounds. Exclude fixed-size sizeof operands, shadowed names, stores and address-only references.",
     "columns": ["var", "file", "beg_line", "beg_col"],
     "rows": [
       ["index_g", "nested.c", 9, 13],
@@ -23,7 +23,15 @@
       ["counter", "sample.c", 7, 14],
       ["total", "sample.c", 8, 12],
       ["total", "sample.c", 8, 20],
-      ["pending", "sample.cpp", 4, 15]
+      ["pending", "sample.cpp", 4, 15],
+      ["count", "size.c", 3, 31],
+      ["count", "size.c", 4, 42],
+      ["count", "size.c", 6, 41],
+      ["count", "size.c", 7, 44],
+      ["count", "size.c", 9, 52],
+      ["limit", "size.c", 14, 41],
+      ["values", "size.cpp", 5, 22],
+      ["index", "size.cpp", 5, 29]
     ]
   }
 ]

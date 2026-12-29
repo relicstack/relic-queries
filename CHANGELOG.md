@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Exclude fixed-size `sizeof` operands from `get_global_reads`. Both
+  `get_global_reads` and `get_uninit_locals` now recognize reads of runtime
+  array bounds such as `sizeof(int[count])`.
 - Inspect compile commands and trace global declarations to each successful
   compilation with the [compilation queries](CATALOG.md#compilations).
   Both queries require Relic schema 2.

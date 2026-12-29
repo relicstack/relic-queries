@@ -66,6 +66,43 @@ object_ref(subscript, ref) :-
 written_ref(ref) :- assigns(lhs, _, _), object_ref(lhs, ref).
 written_ref(ref) :- modifies(lhs, _, _, _), object_ref(lhs, ref).
 
+// array_operand(expr): an array object, a row such as p[i], or a
+// dereferenced pointer to an array. A cast to a dependent C++ array
+// reference can have the same type ID as a variable-length array.
+.decl array_operand(expr:Id)
+array_operand(expr) :-
+    expr_types(expr, ty, _, _),
+    derived_types(ty, "Array", _),
+    (exprs(expr, "DeclRefExpr", _) ; exprs(expr, "ArraySubscriptExpr", _) ; exprs(expr, "Deref", _)).
+array_operand(paren) :-
+    exprs(paren, "ParenExpr", _),
+    expr_child(paren, inner, 0, _),
+    array_operand(inner).
+
+// runtime_size_operand(expr): sizeof can evaluate an integer array bound
+// or an expression whose type is a variable-length array.
+//   e.g. sizeof(int[n]) reads n. For int (*p)[n], sizeof(p[i]) reads i.
+.decl runtime_size_operand(expr:Id)
+runtime_size_operand(operand) :-
+    exprs(size, "UnaryExprOrTypeTraitExpr", _),
+    expr_child(size, operand, _, _),
+    !const_values(size, _, _),
+    (array_operand(operand) ;
+     (expr_types(operand, ty, _, _), (builtin_types(ty, _, _, _, _) ; user_types(ty, "Enum")))).
+
+// unevaluated_operand(expr): skip this expression when counting value reads
+// inside sizeof or alignof. Keep the reference available for navigation.
+//   e.g. sizeof(count + 1) needs only the type of the sum.
+//        sizeof(int[n + sizeof(count)]) reads n but skips count.
+.decl unevaluated_operand(expr:Id)
+unevaluated_operand(operand) :-
+    exprs(size, "UnaryExprOrTypeTraitExpr", _),
+    expr_child(size, operand, _, _),
+    !runtime_size_operand(operand).
+unevaluated_operand(child) :-
+    unevaluated_operand(parent),
+    expr_child(parent, child, _, _).
+
 // expr_get_target_var(expr_id, var_name): the variable an expression names.
 //   e.g. in `system(p);` the argument `p` -> var_name = "p"
 .decl expr_get_target_var(expr_id:Id, var_name:symbol)
