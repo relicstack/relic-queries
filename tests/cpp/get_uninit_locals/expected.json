@@ -10,7 +10,8 @@
       ["advance", "counter", "sample.cpp", 2, 5],
       ["runtime_size", "bound", "size.c", 2, 5],
       ["mixed_size", "width", "size.c", 12, 5],
-      ["block_value", "used", "size.c", 23, 5]
+      ["block_value", "used", "size.c", 23, 5],
+      ["pointer_value", "bound", "size.c", 33, 5]
     ]
   }
 ]

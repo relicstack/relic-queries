@@ -20,3 +20,24 @@ int block_size(void) {
 int block_value(void) {
     return ({ int x = count; x; });
 }
+
+int pointer_size(void *q) {
+    return sizeof(({ int (*p)[count] = q; 0; }));
+}
+
+int nested_pointer_size(void *q) {
+    return sizeof(sizeof(*({ int (*p)[count] = q; p; })));
+}
+
+int row_bytes(void *q) {
+    return sizeof(*({ int (*p)[count] = q; p; }));
+}
+
+int expression_width(void *q) {
+    return sizeof(({ __typeof__(({ int (*p)[count] = q; p; })) r = q; 0; }));
+}
+
+int fixed_type(void *q) {
+    __typeof__(({ int (*p)[count] = q; 0; })) r = count;
+    return r;
+}
