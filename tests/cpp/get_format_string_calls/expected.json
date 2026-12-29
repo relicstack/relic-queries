@@ -3,6 +3,11 @@
     "case": "Check three format positions, dynamic and empty formats, parentheses and adjacent literals",
     "columns": ["callee", "arg_pos", "arg_text", "is_literal", "value", "file", "beg_line", "beg_col"],
     "rows": [
+      ["printf", 0, "\"line\\n\"", 1, "line\n", "escaped.c", 3, 5],
+      ["printf", 0, "\"line\\\\n\"", 1, "line\\n", "escaped.c", 4, 5],
+      ["printf", 0, "\"\\t\\\"%s\\\"\\r\\n\"", 1, "\t\"%s\"\r\n", "escaped.c", 5, 5],
+      ["printf", 0, "\"\\n\\n\"", 1, "\n\n", "escaped.c", 6, 5],
+      ["printf", 0, "\"a\\0b\"", 1, "a\u0000b", "escaped.c", 7, 5],
       ["printf", 0, "\"error: %d\"", 1, "error: %d", "print.c", 3, 5],
       ["fprintf", 1, "fmt", 0, "", "print.c", 4, 5],
       ["snprintf", 2, "(\"%s\")", 1, "%s", "print.c", 5, 5],
