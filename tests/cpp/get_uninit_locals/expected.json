@@ -1,13 +1,15 @@
 [
   {
-    "case": "Check conditional writes, unrelated fields and indexes, read before write, and initialization through an address.",
+    "case": "Check conditional writes, unrelated fields and indexes, read before write, initialization through an address and runtime array bounds.",
     "columns": ["enclosing_func", "var_name", "file", "beg_line", "beg_col"],
     "rows": [
       ["maybe", "n", "sample.c", 5, 5],
       ["partial", "p", "sample.c", 17, 5],
       ["partial", "a", "sample.c", 18, 5],
       ["early", "x", "sample.c", 24, 5],
-      ["advance", "counter", "sample.cpp", 2, 5]
+      ["advance", "counter", "sample.cpp", 2, 5],
+      ["runtime_size", "bound", "size.c", 2, 5],
+      ["mixed_size", "width", "size.c", 12, 5]
     ]
   }
 ]

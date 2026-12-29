@@ -80,17 +80,12 @@ written_before(read_id) :-
     i < j,
     descendant_or_self(stmt, read_id).
 
-.decl unevaluated_read(read_id:Id)
-unevaluated_read(read_id) :-
-    exprs(parent, "UnaryExprOrTypeTraitExpr", _),
-    descendant(parent, read_id).
-
 .decl result(enclosing_func:symbol, type:symbol, var_name:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number)
 .output result
 
 result(enclosing_func, type, var_name, file, beg_line, end_line, beg_col) :-
     local_read(read_id, var_id, _),
-    !unevaluated_read(read_id),
+    !unevaluated_operand(read_id),
     !written_before(read_id),
     variables(var_id, var_name, "Local", type_id, enclosing_func_id),
     types(type_id, type),

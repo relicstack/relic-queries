@@ -40,5 +40,15 @@
     "rows": [
       ["Parameter", "normalize", "example.cpp", 6, 35]
     ]
+  },
+  {
+    "case": "Keep references in both fixed-size and variable-length sizeof operands",
+    "input": {"target_name": "count"},
+    "columns": ["name", "kind", "func", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["count", "Global", "width", "size.c", 2, 33],
+      ["count", "Global", "read_count", "size.c", 3, 31],
+      ["count", "Global", "array_size", "size.c", 4, 42]
+    ]
   }
 ]
