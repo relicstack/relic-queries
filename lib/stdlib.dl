@@ -513,6 +513,13 @@ loop_has_bounded_cond(loop) :-
     loop_guard(loop, guard),
     exprs(guard, kind, _),
     ordering_cmp(kind).
+// A do-while wrapper with a false condition runs its body once.
+// A zero in a required && operand also stops repetition. The string
+// literal "0" has the same text as zero but denotes a non-null pointer.
+loop_has_bounded_cond(loop) :-
+    loop_guard(loop, guard),
+    const_values(guard, "0", _),
+    exprs(guard, kind, _), kind != "StringLiteral".
 // An integer countdown checks the value itself. A pointer decrement in
 // *p-- still relies on the contents of the buffer to stop.
 loop_has_bounded_cond(loop) :-
