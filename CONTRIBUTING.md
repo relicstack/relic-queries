@@ -67,9 +67,11 @@ From the engine root with this checkout at `queries/`, run the following.
 
 ```sh
 make build
-python3 scripts/check_queries.py get_callees
-python3 scripts/check_queries.py
+python3 tests/check_queries.py get_callees
+python3 tests/check_queries.py
 ```
+
+With Relic v0.1.0, use `scripts/check_queries.py` in both commands.
 
 The full run checks that every query has fixtures and that every fixture
 directory matches a query. Submit the rule and its tests in the same PR.

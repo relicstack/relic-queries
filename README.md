@@ -35,6 +35,6 @@ names.
 Put new rules in `queries/`. The shared helpers are in
 [stdlib.dl](lib/stdlib.dl) and [taint.dl](lib/taint.dl).
 
-From the engine root, run `python3 scripts/check_queries.py get_callers`
-for one query or `./scripts/test.sh` for the full suite. See the
-[test and sign-off requirements](CONTRIBUTING.md).
+From the engine root, run `./scripts/test.sh` for the full suite. See the
+[contribution guide](CONTRIBUTING.md#test-a-query) to test one query
+and check the sign-off requirements.
