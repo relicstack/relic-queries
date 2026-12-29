@@ -38,7 +38,7 @@ format_value(arg, 0, "") :-
     !literal_format(arg, _).
 
 .decl result(callee:symbol, arg_pos:number, arg_text:symbol, is_literal:number, value:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number)
-.output result
+.output result(IO=jsonfile)
 
 result(name, pos, text, is_literal, value, file, beg_line, end_line, beg_col) :-
     format_arg(call, name, pos, arg),
