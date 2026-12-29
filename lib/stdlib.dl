@@ -248,16 +248,37 @@ is_func_def(func_id, name) :-
     functions(func_id, name, _, _),
     func_defs(func_id).
 
+// A cast such as (Callback)handler changes the pointer type but keeps
+// the target. Stop at conversions to integers or booleans. For example,
+// (int)(handler != 0) does not store a callback.
+.decl pointer_cast(expr:Id, inner:Id)
+pointer_cast(expr, inner) :-
+    casts(expr, kind, inner, _),
+    (kind = "FunctionToPointerDecay"; kind = "LValueToRValue";
+     kind = "NoOp"; kind = "BitCast").
+
 // A function pointer can name a function directly or copy another pointer.
 // Field initializers can include Clang's implicit function-to-pointer cast.
 .decl fn_ptr_expr(expr_id:Id, func_id:Id)
 fn_ptr_expr(expr, func) :- decl_refs_func(expr, func, _).
 fn_ptr_expr(expr, func) :- decl_refs_var(expr, var, _), fn_ptr_value(var, func).
-fn_ptr_expr(expr, func) :- casts(expr, _, inner, 1), fn_ptr_expr(inner, func).
+// Both table[i](x) and cb = table[i]; cb(x) read a function pointer.
+// For a runtime index, each slot of that array is a possible source.
+fn_ptr_expr(expr, func) :-
+    subscript_refs(expr, array, _, _),
+    fn_ptr_value(array, func).
+fn_ptr_expr(expr, func) :- pointer_cast(expr, inner), fn_ptr_expr(inner, func).
+fn_ptr_expr(expr, func) :-
+    exprs(expr, "ParenExpr", _),
+    expr_child(expr, inner, 0, _),
+    fn_ptr_expr(inner, func).
 fn_ptr_expr(expr, func) :-
     exprs(expr, "AddrOf", _),
     expr_child(expr, inner, 0, _),
-    decl_refs_func(inner, func, _).
+    // &(handler) takes the address of a function. &cb takes the address
+    // of the pointer variable itself and cannot call its current target.
+    expr_types(inner, ty, _, _), func_ret_types(ty, _),
+    fn_ptr_expr(inner, func).
 
 // fn_ptr_value(var_id, func_id): variable var_id can hold function func_id.
 .decl fn_ptr_value(var_id:Id, func_id:Id)
@@ -277,9 +298,20 @@ object_field_value(object, field, value) :-
     expr_child(lhs, base, 0, _),
     decl_refs_var(base, object, _).
 
+// In (cb)(x) and (*cb)(x), the callee contains the same pointer cb.
+// Unwrap only the callee. A callback passed as an argument is not a target.
+.decl call_pointer(call_id:Id, expr:Id)
+call_pointer(call, ptr) :- indirect_calls(call, ptr, _).
+call_pointer(call, inner) :-
+    call_pointer(call, expr),
+    (exprs(expr, "ParenExpr", _); exprs(expr, "Deref", _)),
+    expr_child(expr, inner, 0, _).
+call_pointer(call, inner) :-
+    call_pointer(call, expr), pointer_cast(expr, inner).
+
 .decl member_call_value(call_id:Id, value:Id)
 member_call_value(call_id, value) :-
-    indirect_calls(call_id, member, _),
+    call_pointer(call_id, member),
     member_refs(member, field, _),
     expr_child(member, base, 0, _),
     decl_refs_var(base, object, _),
@@ -290,33 +322,22 @@ member_call_value(call_id, value) :-
 //   e.g.  fp(3)  where fp can hold handler/other  ->  (call, handler), (call, other)
 .decl resolve_indirect_call(call_id:Id, func_id:Id)
 resolve_indirect_call(call_id, func_id) :-
-    indirect_calls(call_id, ptr_id, _),  // an indirect call dispatching through ptr_id
-    decl_refs_var(ptr_id, fp_var, _),    // ptr_id references pointer variable fp_var
-    fn_ptr_value(fp_var, func_id).    // which can hold func_id
+    call_pointer(call_id, ptr_id),   // the pointer used as the callee
+    fn_ptr_expr(ptr_id, func_id).    // a function that pointer can hold
 resolve_indirect_call(call_id, func_id) :-
     member_call_value(call_id, value),
     fn_ptr_expr(value, func_id).
 // For an unknown object (e.g. p->cb), retain field-wide assignment targets.
 resolve_indirect_call(call_id, func_id) :-
-    indirect_calls(call_id, ptr_id, _),
+    call_pointer(call_id, ptr_id),
     member_refs(ptr_id, fp_var, _),
     !member_call_value(call_id, _),
     fn_ptr_value(fp_var, func_id).
-resolve_indirect_call(call_id, func_id) :-
-    indirect_calls(call_id, ptr_id, _),   // an indirect call dispatching through ptr_id
-    subscript_refs(ptr_id, fp_var, _, _), // ptr_id references pointer array variable fp_var
-    fn_ptr_value(fp_var, func_id).       // which can hold func_id
 resolve_indirect_call(outer_call, target_function) :-
-    indirect_calls(outer_call, inner_call, _),
+    call_pointer(outer_call, inner_call),
     call_get_target(inner_call, returning_function),
     returns(return_expr, returning_function),
-    decl_refs_func(return_expr, target_function, _).
-resolve_indirect_call(outer_call, target_function) :-
-    indirect_calls(outer_call, inner_call, _),
-    call_get_target(inner_call, returning_function),
-    returns(return_expr, returning_function),
-    decl_refs_var(return_expr, var_id, _),
-    fn_ptr_value(var_id, target_function).
+    fn_ptr_expr(return_expr, target_function).
 
 
 // transitive_callee(caller_id, callee_id): callee_id is called by caller_id, either
