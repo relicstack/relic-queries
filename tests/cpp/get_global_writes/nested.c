@@ -13,3 +13,12 @@ void store(void) {
     page.slots[0].cursor[index_g] = 4;
     index_g[numbers] += numbers[0];
 }
+
+struct Item items[3];
+void first(void) {
+    *numbers = 1;
+    (items)->count++;
+    *pointer = 2;
+    current->count++;
+    numbers[1] = items->count;
+}

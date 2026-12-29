@@ -21,3 +21,12 @@ void addresses(void) {
     save(&pointer[index_g]);
     save(&current->count);
 }
+
+struct Item items[3];
+void first(void) {
+    *numbers = 1;
+    (items)->count++;
+    *pointer = 2;
+    current->count++;
+    numbers[1] = items->count;
+}
