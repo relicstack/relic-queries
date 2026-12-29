@@ -230,12 +230,17 @@ same_var(ref_a_id, ref_b_id) :-
     decl_refs_var(ref_a_id, var_id, _),    // ref_a_id refers to variable var_id
     decl_refs_var(ref_b_id, var_id, _).    // ref_b_id refers to the same var_id
 
+// A prototype can use int where the definition uses const int.
+// Count that position once even if the types have different IDs.
+.decl param_position(func_id:Id, index:number)
+param_position(func_id, index) :- func_params(_, _, func_id, index).
+
 // num_params(func_id, param_count): how many parameters a function has.
 //   e.g. `void run(char *cmd)` -> (run, 1)
 .decl num_params(func_id:Id, param_count:number)
 num_params(func_id, param_count) :-
-    functions(func_id, _, _, _),                          // ground func_id over every function
-    param_count = count : { func_params(_, _, func_id, _) }.   // then count its parameters
+    functions(func_id, _, _, _),  // include functions with no parameters
+    param_count = count : { param_position(func_id, _) }.
 
 // is_func_def(func_id, name): whether a function is defined in the source.
 .decl is_func_def(func_id:Id, name:symbol)

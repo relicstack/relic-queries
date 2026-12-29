@@ -10,8 +10,8 @@
 signature_site(func, site) :- func_decls(site, func, 1).
 signature_site(func, site) :- func_decls(site, func, 0), !func_defs(func).
 
-// Prototype parameters can have different IDs from the definition's parameters.
-// Use the definition's name for each position when available.
+// A prototype can declare int where the definition uses const int.
+// Use both the name and type from the definition when available.
 .decl named_param(func:Id, idx:number, name:symbol)
 named_param(func, idx, name) :-
     func_params(param, _, func, idx),
@@ -20,7 +20,7 @@ named_param(func, idx, name) :-
 .decl signature_param(func:Id, idx:number, name:symbol, spelling:symbol)
 signature_param(func, idx, name, spelling) :-
     func_params(param, ty, func, idx),
-    variables(param, name, "Parameter", _, func),
+    variables(param, name, "Parameter", ty, func),
     types(ty, spelling).
 signature_param(func, idx, "", spelling) :-
     func_params(_, ty, func, idx),
