@@ -1,0 +1,28 @@
+// get_compilation_globals: show which successful compilations saw each
+// declaration of a named global. Look up compilation_id in get_compilations
+// to see the flags used for the main file.
+#include "lib/stdlib.dl"
+
+.decl target_name(name:symbol)
+.input target_name
+
+.decl result(compilation_id:Id, main_file:symbol, name:symbol, kind:symbol, file:symbol, beg_line:number, beg_col:number, decl_id:Id)
+.output result
+
+result(unit, main_file, name, kind, file, line, col, decl) :-
+    target_name(name),
+    // A parameter or a local variable can hide a global with the same name.
+    variables(var, name, "Global", _, _),
+    // In `extern int mode; int mode = 1;`, both sites share var but have
+    // different decl IDs. Each ID identifies one declaration site.
+    var_decls(decl, var, kind),
+    // Relic stores consecutive node IDs together. If a command produced
+    // IDs 20 through 24, both 20 and 24 belong to it. Check the bounds
+    // directly to avoid expanding every ID in a large database.
+    compilation_node_ranges(unit, first, last),
+    first <= decl, decl <= last,
+    // Require success even when the database contains partial results.
+    compilations(unit, source, _, 1),
+    files(source, main_file),
+    // A declaration in a shared header can appear under several main files.
+    get_location(decl, file, line, _, col, _).

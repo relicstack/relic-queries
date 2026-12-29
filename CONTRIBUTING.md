@@ -71,10 +71,16 @@ python3 tests/check_queries.py get_callees
 python3 tests/check_queries.py
 ```
 
-With Relic v0.1.0, use `scripts/check_queries.py` in both commands.
+With Relic v0.1.0, use `scripts/check_queries.py` and the matching v0.1.0
+query library. The compilation queries require schema 2.
 
 The full run checks that every query has fixtures and that every fixture
 directory matches a query. Submit the rule and its tests in the same PR.
+
+For the [compilation queries](CATALOG.md#compilations), also run
+`python3 queries/tests/check_compilations.py` from the engine root.
+It checks repeated flags, two builds of one source and a failed build
+with partial results.
 
 ## Scope
 
