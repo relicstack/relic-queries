@@ -1,0 +1,16 @@
+// get_compilations: show the command recorded for each compilation.
+// The same file can appear twice, for example with -DFLAG=0 and -DFLAG=1.
+#include "schema/cpp.dl"
+
+.decl result(compilation_id:Id, file:symbol, directory:symbol, succeeded:number, arg_index:number, argument:symbol)
+.output result
+
+result(unit, file, directory, succeeded, index, argument) :-
+    // Keep failed commands too. A 0 in succeeded helps explain missing declarations.
+    compilations(unit, source, directory, succeeded),
+    // The source is the main file passed to the compiler. Headers can contribute
+    // declarations to this compilation without having commands of their own.
+    files(source, file),
+    // Read each command in index order. Index 0 is the compiler. Keeping the
+    // index also keeps repeated arguments, such as two uses of -I, separate.
+    compilation_args(unit, index, argument).

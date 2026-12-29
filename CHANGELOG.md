@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Inspect compile commands and trace global declarations to each successful
+  compilation with the [compilation queries](CATALOG.md#compilations).
+  Both queries require Relic schema 2.
+
 ## 0.1.0
 
 First public preview for [relic v0.1.0](https://github.com/relicstack/relic/tree/v0.1.0)

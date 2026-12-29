@@ -28,6 +28,47 @@ when pointers can alias. Both categories can change in future previews.
 
 ## Experimental
 
+### Compilations
+
+These queries need a database built with Relic schema 2. Relic v0.1.0 uses
+schema 1. Rebuild the database with a compatible engine before running them.
+
+| Query | Input | Result |
+| --- | --- | --- |
+| [`get_compilations`](queries/get_compilations.dl) | None | One row per command argument, with the main file, working directory and extraction status |
+| [`get_compilation_globals`](queries/get_compilation_globals.dl) | `target_name` | Each declaration of a named global and the successful compilations that saw it |
+
+For example, [config.c](tests/cpp/get_compilation_globals/config.c) declares
+`first` with `-DFLAG=1` and `second` with `-DFLAG=0`. From the engine root,
+create a temporary compilation database that lists both commands.
+
+```sh
+work=$(mktemp -d)
+src=queries/tests/cpp/get_compilation_globals
+python3 - "$src" > "$work/compile_commands.json" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+folder = str(Path(sys.argv[1]).resolve())
+print(json.dumps([
+    {"directory": folder, "file": "config.c",
+     "arguments": ["clang", f"-DFLAG={flag}", "-c", "config.c"]}
+    for flag in (1, 0)
+]))
+PY
+./target/release/relic create-db --compile-commands "$work" --lang cpp \
+  --project-root "$src" -o "$work/db"
+./target/release/relic query queries/queries/get_compilations.dl --db "$work/db"
+./target/release/relic query queries/queries/get_compilation_globals.dl \
+  --db "$work/db" --input target_name=first --input target_name=second
+```
+
+Match `compilation_id` across the results. Read the arguments in
+`arg_index` order, starting with the compiler at 0. Check the output for
+private paths and macro values before sharing it. A command with
+`succeeded = 0` appears only in the first query, even with `--allow-partial`.
+
 ### Declarations and references
 
 | Query | Input | Result |

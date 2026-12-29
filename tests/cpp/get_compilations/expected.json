@@ -1,0 +1,12 @@
+[
+  {
+    "case": "Each direct source has a compiler and a source argument. The shared header has no command.",
+    "columns": ["file", "succeeded", "arg_index"],
+    "rows": [
+      ["build.c", 1, 0],
+      ["build.c", 1, 1],
+      ["build.cpp", 1, 0],
+      ["build.cpp", 1, 1]
+    ]
+  }
+]

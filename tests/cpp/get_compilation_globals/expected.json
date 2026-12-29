@@ -1,0 +1,36 @@
+[
+  {
+    "case": "Each compilation sees the header declaration. Only config.c defines mode. Ignore the parameter and local.",
+    "input": {"target_name": "mode"},
+    "columns": ["name", "kind", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["mode", "declaration", "settings.h", 1, 1],
+      ["mode", "declaration", "settings.h", 1, 1],
+      ["mode", "definition", "config.c", 2, 1]
+    ]
+  },
+  {
+    "case": "Preserve the tentative definition in C",
+    "input": {"target_name": "count"},
+    "columns": ["name", "kind", "file", "beg_line", "beg_col"],
+    "rows": [["count", "tentative", "config.c", 3, 1]]
+  },
+  {
+    "case": "An undefined FLAG selects the else branch",
+    "input": {"target_name": "second"},
+    "columns": ["name", "kind", "file", "beg_line", "beg_col"],
+    "rows": [["second", "tentative", "config.c", 11, 1]]
+  },
+  {
+    "case": "Skip the inactive branch",
+    "input": {"target_name": "first"},
+    "columns": ["name"],
+    "rows": []
+  },
+  {
+    "case": "Exclude local variables",
+    "input": {"target_name": "scratch"},
+    "columns": ["name"],
+    "rows": []
+  }
+]
