@@ -12,3 +12,11 @@ int alignment(void) { return _Alignof(int[count]); }
 enum Limit { MAX_ITEMS = 8 };
 enum Limit limit;
 int enum_size(void) { return sizeof(int[limit]); }
+
+int block_size(void) {
+    return sizeof(({ int x = count; x; }));
+}
+
+int block_value(void) {
+    return ({ int x = count; x; });
+}
