@@ -17,10 +17,12 @@ in_inner_loop(outer, call_id) :-
     loop_call(inner, call_id, _),
     descendant(outer, inner).
 
-.decl result(callee:symbol, func:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number, role:symbol)
+// In #define PAIR() (f(), f()), both calls have the expansion's
+// location. Keep call_id so the two occurrences remain distinct.
+.decl result(callee:symbol, func:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number, role:symbol, call_id:Id)
 .output result
 
-result(callee, func, file, beg_line, end_line, beg_col, role) :-
+result(callee, func, file, beg_line, end_line, beg_col, role, call_id) :-
     loop_call(loop_id, call_id, role),
     !in_inner_loop(loop_id, call_id),
     is_loop(loop_id, _, enclosing_func_id),

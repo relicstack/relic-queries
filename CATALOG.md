@@ -99,7 +99,7 @@ private paths and macro values before sharing it. A command with
 
 | Query | Input | Result |
 | --- | --- | --- |
-| [`get_calls_in_loops`](queries/get_calls_in_loops.dl) | None | Calls with the innermost loop role, such as `cond` or `body` |
+| [`get_calls_in_loops`](queries/get_calls_in_loops.dl) | None | Calls with the innermost loop role, such as `cond` or `body`, and the call ID to distinguish calls at one macro expansion |
 | [`get_switch_no_default`](queries/get_switch_no_default.dl) | None | Switches without a default, excluding exhaustive enum switches |
 | [`get_unbounded_traversals`](queries/get_unbounded_traversals.dl) | None | Loops without a recognized bound, countdown or constant-false guard |
 | [`get_global_reads`](queries/get_global_reads.dl) | None | Global reads, including runtime array bounds. Excludes stores, address-only uses and fixed-size `sizeof` operands |
