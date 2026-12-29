@@ -30,6 +30,7 @@
       ["count", "size.c", 7, 44],
       ["count", "size.c", 9, 52],
       ["limit", "size.c", 14, 41],
+      ["count", "size.c", 21, 23],
       ["values", "size.cpp", 5, 22],
       ["index", "size.cpp", 5, 29]
     ]
