@@ -56,5 +56,91 @@
       ["notify", "example.cpp", 4, 16],
       ["notify", "example.cpp", 4, 27]
     ]
+  },
+  {
+    "case": "Keep both casted targets of a parenthesized callback",
+    "input": {"target_name": "dispatch"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["first", "cast.c", 10, 5],
+      ["second", "cast.c", 10, 5]
+    ]
+  },
+  {
+    "case": "Follow a function pointer cast in an initializer",
+    "input": {"target_name": "installed"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["second", "cast.c", 14, 5]
+    ]
+  },
+  {
+    "case": "Resolve a casted member through parentheses",
+    "input": {"target_name": "member"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["second", "cast.c", 18, 5]
+    ]
+  },
+  {
+    "case": "Follow an explicit dereference of a function pointer",
+    "input": {"target_name": "indirect"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["second", "cast.c", 22, 5]
+    ]
+  },
+  {
+    "case": "A casted null pointer contributes no target",
+    "input": {"target_name": "no_target"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": []
+  },
+  {
+    "case": "Follow the address of a parenthesized function",
+    "input": {"target_name": "address"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["second", "cast.c", 30, 5]
+    ]
+  },
+  {
+    "case": "Preserve a callback converted through a void pointer",
+    "input": {"target_name": "converted"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["first", "cast.c", 34, 5]
+    ]
+  },
+  {
+    "case": "Do not infer a callback through integers",
+    "input": {"target_name": "integer"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": []
+  },
+  {
+    "case": "Taking the address of the pointer variable does not copy its value",
+    "input": {"target_name": "storage"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": []
+  },
+  {
+    "case": "Copy a callback from a runtime array slot without taking targets from another array",
+    "input": {"target_name": "selected"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["first", "cast.c", 51, 5],
+      ["second", "cast.c", 51, 5],
+      ["first", "cast.c", 52, 5],
+      ["second", "cast.c", 52, 5],
+      ["first", "cast.c", 54, 5],
+      ["second", "cast.c", 54, 5]
+    ]
+  },
+  {
+    "case": "Stop at an integer conversion in a chain of casts",
+    "input": {"target_name": "roundtrip"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": []
   }
 ]
