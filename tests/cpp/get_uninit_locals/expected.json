@@ -1,8 +1,18 @@
 [
   {
-    "case": "Check conditional writes, unrelated fields and indexes, read before write, initialization through an address and runtime array bounds.",
+    "case": "Check conditional writes, switch entry points, unrelated fields and indexes, read before write, initialization through an address and runtime array bounds.",
     "columns": ["enclosing_func", "var_name", "file", "beg_line", "beg_col"],
     "rows": [
+      ["different_on_exit", "p", "sample.c", 188, 5],
+      ["jumped_cleanup", "x", "sample.c", 220, 5],
+      ["case_cleanup", "x", "sample.c", 233, 5],
+      ["skipped", "x", "sample.c", 142, 5],
+      ["union_partial", "v", "sample.c", 173, 5],
+      ["other_element", "pairs", "sample.c", 89, 5],
+      ["fallthrough", "x", "sample.c", 116, 5],
+      ["sibling", "group", "sample.c", 38, 5],
+      ["array_member", "array", "sample.c", 53, 5],
+      ["multidimensional", "cells", "sample.c", 58, 5],
       ["maybe", "n", "sample.c", 5, 5],
       ["partial", "p", "sample.c", 17, 5],
       ["partial", "a", "sample.c", 18, 5],
