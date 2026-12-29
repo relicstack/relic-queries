@@ -10,75 +10,171 @@ candidate(var) :-
     !decl_specifiers(var, "static"),
     !decl_specifiers(var, "extern").
 
-// Identify a local or one of its fields. A pointer used as a base in p->f
-// still needs its own value, so do not strip a pointer load here.
-.decl local_object(expr:Id, var:Id, field:Id)
-local_object(ref, var, 0) :-
-    candidate(var),
-    decl_refs_var(ref, var, _).
-local_object(paren, var, field) :-
-    exprs(paren, "ParenExpr", _),
-    expr_child(paren, child, 0, _),
-    local_object(child, var, field).
-local_object(member, var, field) :-
-    member_refs(member, field, _),
-    expr_child(member, base, 0, _),
-    local_object(base, var, _).
-local_object(subscript, var, subscript) :-
-    subscript_refs(subscript, var, _, _),
-    candidate(var),
-    variables(var, _, _, type_id, _),
-    array_sizes(type_id, _, _, _).
+// Keep each step from a local to its subobject. For example, a.x and
+// b.x can have the same field ID in group.a.x and group.b.x. The bases
+// tell us which x was written. A load of p in p->x ends the path.
+.decl local_object(expr:Id, var:Id)
+local_object(expr, var) :-
+    object_ref(expr, ref), decl_refs_var(ref, var, _), candidate(var).
+
+// A step up the path either removes parentheses or selects the
+// containing object. Keep the parent even for an unknown index, since
+// initializing the whole array initializes a[i] for every i.
+.decl parent_object(expr:Id, base:Id)
+parent_object(e, base) :-
+    local_object(e, _), exprs(e, "ParenExpr", _), expr_child(e, base, 0, _).
+parent_object(e, base) :-
+    local_object(e, _), member_refs(e, _, _), expr_child(e, base, 0, _).
+parent_object(e, base) :-
+    local_object(e, _), (exprs(e, "ArraySubscriptExpr", _); exprs(e, "Deref", _)),
+    expr_child(e, ptr, _, _), casts(ptr, "ArrayToPointerDecay", base, 1).
+// In array->field, the decay represents the implicit array[0] step.
+parent_object(ptr, base) :-
+    member_refs(e, _, _), parent_object(e, ptr), casts(ptr, "ArrayToPointerDecay", base, 1).
+
+// Compare folded indexes, since each subscript has its own expression
+// ID. In i[a] the array operand is on the right.
+.decl element(expr:Id, index_value:symbol)
+element(e, value) :-
+    exprs(e, "ArraySubscriptExpr", _), parent_object(e, base),
+    expr_child(e, ptr, i, _), casts(ptr, "ArrayToPointerDecay", base, 1),
+    expr_child(e, index_expr, j, _), i != j, const_values(index_expr, value, _).
+element(e, "0") :-
+    parent_object(e, _), (exprs(e, "Deref", _); casts(e, "ArrayToPointerDecay", _, 1)).
 
 // Clang emits a load when code reads a value. A plain assignment target,
 // &x, and an array that decays to a pointer do not load the value.
-.decl local_read(expr:Id, var:Id, field:Id)
-local_read(load, var, field) :-
-    casts(load, "LValueToRValue", operand, _),
-    local_object(operand, var, field).
-local_read(target, var, field) :-
-    modifies(target, _, _, _),
-    local_object(target, var, field).
+.decl local_read(expr:Id, var:Id, operand:Id)
+local_read(load, var, operand) :-
+    casts(load, "LValueToRValue", operand, _), local_object(operand, var).
+local_read(target, var, target) :-
+    modifies(target, _, _, _), local_object(target, var).
+
+// clear(&x) can convert the address to void *. Follow pointer conversions
+// and parentheses, but stop at arithmetic and nested calls. Passing
+// an array to fill(a) also passes an address.
+.decl address_arg(expr:Id, operand:Id)
+address_arg(addr, operand) :- exprs(addr, "AddrOf", _), expr_child(addr, operand, 0, _).
+// call_args strips implicit conversions. An explicit cast can still
+// have the decay as its child, as in fill((void *)a).
+address_arg(array, array) :- casts(_, "ArrayToPointerDecay", array, 1).
+address_arg(e, array) :- casts(e, "ArrayToPointerDecay", array, 1).
+address_arg(e, operand) :- pointer_cast(e, inner), address_arg(inner, operand).
+address_arg(e, operand) :-
+    exprs(e, "ParenExpr", _), expr_child(e, inner, 0, _), address_arg(inner, operand).
 
 // Only count direct statements as writes. A write inside an if may not run.
 // A call with &x as an argument is a possible out-parameter initialization.
-.decl local_write(stmt:Id, var:Id, field:Id)
-local_write(stmt, var, field) :-
-    exprs(stmt, "Assign", _),
-    expr_child(stmt, lhs, 0, _),
-    local_object(lhs, var, field).
-local_write(call, var, field) :-
-    call_args(call, _, addr, _),
-    exprs(addr, "AddrOf", _),
-    expr_child(addr, operand, 0, _),
-    local_object(operand, var, field).
+.decl local_write(stmt:Id, operand:Id)
+local_write(stmt, lhs) :-
+    exprs(stmt, "Assign", _), expr_child(stmt, lhs, 0, _), local_object(lhs, _).
+local_write(call, operand) :-
+    call_args(call, _, arg, _), address_arg(arg, operand), local_object(operand, _).
 
-// For array elements compare folded indexes, since each subscript has its
-// own expression ID. Unknown indexes cannot prove a matching write.
-.decl same_index(first:Id, second:Id)
-same_index(first, second) :-
-    subscript_refs(first, var, i, _),
-    subscript_refs(second, var, j, _),
-    const_values(i, value, _),
-    const_values(j, value, _).
+// A cast can discard a call's result without discarding its effects.
+// The first statement in a case can be under several stacked labels.
+local_write(paren, w) :-
+    exprs(paren, "ParenExpr", _), expr_child(paren, e, 0, _), local_write(e, w).
+local_write(cast_id, w) :- casts(cast_id, _, child, _), local_write(child, w).
+local_write(label, w) :-
+    (switch_case(_, label, _); stmts(label, "LabelStmt", _)), stmt_child(label, sub, i, _),
+    i = max k : { stmt_child(label, _, k, _) }, local_write(sub, w).
 
-.decl matching_write(read_id:Id, write_id:Id)
-matching_write(read_id, write_id) :-
-    local_read(read_id, var, _),
-    local_write(write_id, var, 0).
-matching_write(read_id, write_id) :-
-    local_read(read_id, var, field),
-    local_write(write_id, var, written_field),
-    (written_field = field ; same_index(written_field, field)).
+.decl prior_write(read_id:Id, w:Id, r:Id, block:Id, i:number, j:number)
+prior_write(read_id, w, r, block, i, j) :-
+    local_read(read_id, var, r), local_write(write_id, w), local_object(w, var),
+    blockscope(block, _, _), stmt_child(block, write_id, i, _),
+    stmt_child(block, stmt, j, _), i < j, descendant_or_self(stmt, read_id).
+
+// A goto before the write or outside the block can bypass it.
+// Check the path up to each such jump as well as the ordinary path.
+.decl jump_over(block:Id, i:number, j:number, g:Id)
+jump_over(block, i, j, g) :-
+    prior_write(_, _, _, block, i, j), stmt_child(block, item, k, _), i < k, k <= j,
+    jump(g, name, label, _), name != "", descendant_or_self(item, label),
+    (!descendant_or_self(block, g);
+     stmt_child(block, earlier, l, _), l < i, descendant_or_self(earlier, g)).
+
+// In "if (err) { x = -1; log(); goto done; } x = 1; done: return x;"
+// the error path initializes x, even with cleanup before the jump.
+.decl jump_path(g:Id, w:Id, b:Id, i:number, j:number)
+jump_path(g, w, b, i, j) :-
+    jump_over(_, _, _, g), blockscope(b, _, _), stmt_child(b, item, j, _),
+    descendant_or_self(item, g), stmt_child(b, prev, i, _), i < j, local_write(prev, w).
+
+.decl interval(b:Id, i:number, j:number)
+interval(b, i, j) :- prior_write(_, _, _, b, i, j).
+interval(b, i, j) :- jump_path(_, _, b, i, j).
+
+// Dispatch to a later case can skip a write even when control could
+// fall through to that case. A switch nested inside the block cannot
+// skip statements before the switch itself.
+.decl bypassed(block:Id, i:number, j:number)
+bypassed(block, i, j) :-
+    interval(block, i, j), stmt_child(block, item, k, _), i < k, k <= j,
+    switch_case(sw, label, _), descendant_or_self(item, label),
+    switch_body(sw, body, _), descendant_or_self(body, block).
+
+// Stop at a second jump into the cleanup sequence. Establishing
+// initialization across arbitrary jump chains requires control flow.
+.decl jump_entry(b:Id, i:number, j:number)
+jump_entry(b, i, j) :-
+    jump_path(_, _, b, i, j), stmt_child(b, item, k, _), i < k, k <= j,
+    jump(_, name, label, _), name != "", descendant_or_self(item, label).
+
+.decl jump_write(g:Id, w:Id)
+jump_write(g, w) :-
+    jump_path(g, w, b, i, j), !bypassed(b, i, j), !jump_entry(b, i, j).
+
+// A write to group.a covers group.a.x too. Walk up the read path
+// before comparing the two paths. Never pair two unrelated reads.
+.decl covers_candidate(write_id:Id, read_id:Id, w:Id, r:Id)
+covers_candidate(w, id, w, r) :- prior_write(id, w, r, _, _, _).
+covers_candidate(w, id, w, r) :-
+    prior_write(id, _, r, b, i, j), jump_over(b, i, j, g), jump_write(g, w),
+    local_object(w, v), local_object(r, v).
+covers_candidate(write_id, id, w, base) :-
+    covers_candidate(write_id, id, w, r), parent_object(r, base).
+
+// A union can expose the same bytes through different integer members.
+// A byte store does not initialize an int. Exclude bit-fields, whose
+// declared type size can exceed the number of bits written.
+.decl union_member(field:Id, record:Id, bytes:number)
+union_member(f, record, bytes) :-
+    fields(f, _, t, record, _, _, _), user_types(record, "Union"), !bit_fields(f, _, _),
+    builtin_types(t, _, bytes, sign, _), sign != "None", bytes > 0.
+
+.decl matching_field(w:Id, r:Id)
+matching_field(f, f) :- member_refs(_, f, _).
+matching_field(w, r) :-
+    union_member(w, record, written), union_member(r, record, needed), written >= needed.
+
+// Peel matching steps together. Once the comparison starts, dropping
+// a step on just one side would confuse paths like a[1] and a[1][0].
+.decl compare_path(write_id:Id, read_id:Id, w:Id, r:Id)
+compare_path(write_id, id, w, r) :- covers_candidate(write_id, id, w, r).
+compare_path(write_id, id, x, r) :- compare_path(write_id, id, w, r), exprs(w, "ParenExpr", _), parent_object(w, x).
+compare_path(write_id, id, w, y) :- compare_path(write_id, id, w, r), exprs(r, "ParenExpr", _), parent_object(r, y).
+compare_path(write_id, id, x, y) :-
+    compare_path(write_id, id, w, r), parent_object(w, x), parent_object(r, y),
+    (member_refs(w, wf, _), member_refs(r, rf, _), matching_field(wf, rf);
+     element(w, index), element(r, index)).
+
+.decl covers(write_id:Id, read_id:Id)
+covers(write_id, id) :-
+    compare_path(write_id, id, w, r), decl_refs_var(w, v, _), decl_refs_var(r, v, _).
+
+.decl jump_initialized(g:Id, id:Id)
+jump_initialized(g, id) :- jump_write(g, w), covers(w, id).
+
+.decl skipped_write(id:Id, b:Id, i:number, j:number)
+skipped_write(id, b, i, j) :-
+    prior_write(id, _, _, b, i, j), jump_over(b, i, j, g), !jump_initialized(g, id).
 
 .decl written_before(read_id:Id)
-written_before(read_id) :-
-    matching_write(read_id, write_id),
-    blockscope(block, _, _),
-    stmt_child(block, write_id, i, _),
-    stmt_child(block, stmt, j, _),
-    i < j,
-    descendant_or_self(stmt, read_id).
+written_before(id) :-
+    prior_write(id, w, _, b, i, j), covers(w, id),
+    !bypassed(b, i, j), !skipped_write(id, b, i, j).
 
 .decl result(enclosing_func:symbol, type:symbol, var_name:symbol, file:symbol, beg_line:number, end_line:number, beg_col:number)
 .output result
