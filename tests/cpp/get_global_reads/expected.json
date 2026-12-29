@@ -3,6 +3,9 @@
     "case": "Keep value reads, including runtime array bounds. Exclude fixed-size sizeof operands, shadowed names, stores and address-only references.",
     "columns": ["var", "file", "beg_line", "beg_col"],
     "rows": [
+      ["pointer", "nested.c", 29, 6],
+      ["current", "nested.c", 30, 5],
+      ["items", "nested.c", 31, 18],
       ["index_g", "nested.c", 9, 13],
       ["index_g", "nested.c", 10, 19],
       ["current", "nested.c", 11, 5],

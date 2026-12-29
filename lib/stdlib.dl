@@ -42,7 +42,7 @@ get_location(node_id, file_name, line, end_line, begin_column, end_column) :-
 
 // object_ref(expr, ref): ref names the object that contains this lvalue.
 // Follow a field or array element back to its storage, preserving the
-// reference's own location. Stop at pointer loads, dereferences and indexes.
+// reference's own location. Stop at pointer loads and index expressions.
 .decl object_ref(expr:Id, ref:Id)
 object_ref(ref, ref) :- decl_refs_var(ref, _, _).
 object_ref(paren, ref) :-
@@ -59,6 +59,14 @@ object_ref(subscript, ref) :-
     exprs(subscript, "ArraySubscriptExpr", _),
     // Both a[i] and i[a] have an array-to-pointer conversion on the array.
     expr_child(subscript, ptr, _, _),
+    casts(ptr, "ArrayToPointerDecay", array, 1),
+    object_ref(array, ref).
+
+// *items and items->field use the first element when items is an
+// array. For a pointer variable, loading it reads the pointer instead.
+object_ref(e, ref) :-
+    (exprs(e, "Deref", _); member_refs(e, _, _)),
+    expr_child(e, ptr, 0, _),
     casts(ptr, "ArrayToPointerDecay", array, 1),
     object_ref(array, ref).
 

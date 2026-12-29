@@ -3,6 +3,9 @@
     "case": "Record direct writes and nested field and array stores, including reversed subscripts. Exclude pointer targets.",
     "columns": ["var", "file", "beg_line", "beg_col"],
     "rows": [
+      ["numbers", "nested.c", 19, 6],
+      ["items", "nested.c", 20, 6],
+      ["numbers", "nested.c", 23, 5],
       ["numbers", "nested.c", 9, 5],
       ["page", "nested.c", 10, 7],
       ["numbers", "nested.c", 14, 13],
