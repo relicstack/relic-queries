@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `get_location` now points to the expression inside a macro argument
+  when Relic can identify the range. A query that groups findings by
+  location can now show several results for one invocation. Check saved
+  positions and suppression rules. Use `get_expansion_location` to keep
+  the full invocation range. Both helpers use the same argument order.
+  Use Relic schema 12 or later and rebuild older databases.
 - Exclude fixed-size `sizeof` operands from `get_global_reads`. Both
   `get_global_reads` and `get_uninit_locals` now recognize reads of runtime
   array bounds such as `sizeof(int[count])`.

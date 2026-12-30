@@ -32,13 +32,34 @@ descendant_or_self(ancestor_id, node_id) :- descendant(ancestor_id, node_id).
 descendant_or_self(node_id, node_id) :- stmts(node_id, _, _).
 descendant_or_self(node_id, node_id) :- exprs(node_id, _, _).
 
-// get_location(node_id, file, line, end_line, begin_column, end_column): where a node sits in the source.
-//   e.g. the call `system(p);` on line 7 -> ("taint.c", 7)
-// Use it to make a finding human-readable.
+// Use `get_location` to show the part of the source that a query found.
+// For example, a macro argument can contain two calls to the same function.
+//
+//   `#define CHECK(test) sink(test)`
+//   `CHECK(f(x) || f(y));`
+//
+// The first call to `f` has the range of `f(x)`. The second has the range
+// of `f(y)`. The macro definition supplies the call to `sink`, so the
+// range of that call covers the full invocation of `CHECK`.
+//
+// Both helpers use `files` to get the path from the file ID. They return
+// the path, both lines and then both columns.
+// For example, `system(p);` at column 1 of line 7 in `/src/taint.c` gives
+// `get_location(call_id, "/src/taint.c", 7, 7, 1, 9)` for the call.
+// The range includes the closing parenthesis.
 .decl get_location(node_id:Id, file:symbol, line:number, end_line:number, begin_column:number, end_column:number)
 get_location(node_id, file_name, line, end_line, begin_column, end_column) :-
-    locations(node_id, file_id, line, begin_column, end_line, end_column),  // node's span: file id + begin/end line
-    files(file_id, file_name).                          // turn the file id into a name
+    written_locations(node_id, file_id, line, begin_column, end_line, end_column),
+    files(file_id, file_name).
+
+// Use `get_expansion_location` to group results by macro invocation.
+// In the `CHECK` example, all three calls have the range of
+// `CHECK(f(x) || f(y))`. Keep the call ID to count each call separately.
+// Outside a macro, both helpers give the same source range.
+.decl get_expansion_location(node_id:Id, file:symbol, line:number, end_line:number, begin_column:number, end_column:number)
+get_expansion_location(node_id, file_name, line, end_line, begin_column, end_column) :-
+    locations(node_id, file_id, line, begin_column, end_line, end_column),
+    files(file_id, file_name).
 
 // object_ref(expr, ref): ref names the object that contains this lvalue.
 // Follow a field or array element back to its storage, preserving the

@@ -1,0 +1,11 @@
+#include "lib/stdlib.dl"
+
+// Compare the range of each call with the range of the macro that
+// contains it. Keep the call ID because a macro can repeat an argument.
+.decl result(id:Id, file:symbol, line:number, col:number, last_line:number, last_col:number,
+             outer_file:symbol, outer_line:number, outer_col:number, outer_last_line:number, outer_last_col:number)
+.output result
+result(id, file, line, col, last_line, last_col, outer_file, outer_line, outer_col, outer_last_line, outer_last_col) :-
+    calls(id, _, _, _),
+    get_location(id, file, line, last_line, col, last_col),
+    get_expansion_location(id, outer_file, outer_line, outer_last_line, outer_col, outer_last_col).
