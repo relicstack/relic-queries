@@ -12,8 +12,10 @@
       ["next", "scan", "cond", "sample.c", 11, 25],
       ["visit", "repeat", "body", "macros.c", 7, 9],
       ["visit", "repeat", "body", "macros.c", 7, 9],
-      ["visit", "repeat", "body", "macros.c", 9, 13],
-      ["visit", "repeat", "body", "macros.c", 9, 13],
+      ["visit", "repeat", "body", "macros.c", 9, 19],
+      ["visit", "repeat", "body", "macros.c", 9, 19],
+      ["visit", "separate", "body", "macros.c", 18, 14],
+      ["visit", "separate", "body", "macros.c", 19, 14],
       ["consume", "walk", "body", "sample.cpp", 4, 9]
     ]
   }

@@ -10,3 +10,12 @@ void repeat(int n) {
     }
     PAIR(n);
 }
+
+#define BOTH(a, b) ((a), (b))
+
+void separate(int n) {
+    while (n--) {
+        BOTH(visit(n),
+             visit(n + 1));
+    }
+}
