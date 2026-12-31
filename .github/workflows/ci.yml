@@ -53,7 +53,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/relic-layers
-          key: layers-v1-${{ runner.arch }}-${{ steps.epoch.outputs.week }}-${{ hashFiles('Dockerfile', '.dockerignore', 'Cargo.lock', 'Cargo.toml', 'crates/*/Cargo.toml', 'crates/**/*.rs', 'languages/cpp/extractor/CMakeLists.txt', 'languages/cpp/extractor/src/**') }}
+          key: layers-v1-${{ runner.arch }}-${{ steps.epoch.outputs.week }}-${{ hashFiles('Dockerfile', '.dockerignore', 'Cargo.lock', 'Cargo.toml', 'crates/*/Cargo.toml', 'crates/**/*.rs', 'languages/cpp/**/CMakeLists.txt', 'languages/cpp/**/src/**') }}
           restore-keys: layers-v1-${{ runner.arch }}-${{ steps.epoch.outputs.week }}-
 
       - name: Build with cached Docker layers
