@@ -1,20 +1,18 @@
 # Contributing to relic-queries
 
-Query contributions are welcome.
-
 ## Work in the query repository
 
-In a recursive clone of Relic, `queries/` starts at the engine's pinned
-commit. Create a branch in that directory before editing the library.
-Submit the branch to `relicstack/relic-queries`. The engine updates its
-pin separately.
+In a recursive clone of Relic, `queries/` starts at the commit that
+the engine selects. Create a branch in that directory before editing
+the library. Submit a pull request to `relicstack/relic-queries`.
+The engine updates its query revision separately.
 
 ## Sign each commit
 
 Use `git commit -s` to add a `Signed-off-by` line with your real name
 and email. This certifies your right to submit the change under the
-Apache-2.0 license. We check the Developer Certificate of Origin (DCO)
-on each commit before merging. Rebase your branch on the latest `main`
+Apache-2.0 license. Each commit needs this sign-off under the Developer
+Certificate of Origin (DCO). Rebase your branch on the latest `main`
 to avoid unsigned merge commits from the GitHub update button.
 
 ## Writing a query
@@ -39,11 +37,23 @@ For example, include an indirect call, two calls on one line and a function
 whose address is taken but never called. Keep expected coordinates in sync
 when editing the source. Derive the answers from the example by hand.
 
-Each entry in the JSON array describes one query invocation. For example,
-the following case checks that a function with no calls produces no rows.
+Each entry in the `expected.json` array describes one query run. For
+example, in [example.c](tests/cpp/get_callees/example.c), `direct` calls
+`primary` twice on line 4. The function `idle` makes no calls. These
+two cases from [get_callees](tests/cpp/get_callees/expected.json)
+check both functions.
 
 ```json
 [
+  {
+    "case": "Keep both calls on the same line",
+    "input": {"target_name": "direct"},
+    "columns": ["callee", "file", "beg_line", "beg_col"],
+    "rows": [
+      ["primary", "example.c", 4, 21],
+      ["primary", "example.c", 4, 33]
+    ]
+  },
   {
     "case": "Exclude functions with no call sites",
     "input": {"target_name": "idle"},
@@ -53,6 +63,9 @@ the following case checks that a function with no calls produces no rows.
 ]
 ```
 
+The `beg_col` values distinguish the calls in `direct`. The empty list for
+`idle` checks that the query returns no rows for that function.
+
 Omit `input` for queries without inputs. Include at least one case that
 returns rows. For queries without inputs, put positive and negative examples
 in the same sources and list only the expected matches. See
@@ -61,22 +74,26 @@ in the same sources and list only the expected matches. See
 Select columns that distinguish all relevant results. Avoid numeric entity
 IDs because they can change with extraction order. The runner compares
 file names in `file` and `includer_file` without the directory. It ignores
-row order and checks duplicate counts. An extra or missing row fails CI.
+row order and checks duplicate counts. An extra or missing row fails the test.
 
-From the engine root with this checkout at `queries/`, run the following.
+See [Build and test Relic](https://github.com/relicstack/relic/blob/main/docs/build.md)
+for the native engine and the full test suite. After a native build,
+run the query tests from the engine root with this checkout in `queries/`.
+For example, this command tests only `get_callees`.
 
 ```sh
-make build
 python3 tests/check_queries.py get_callees
-python3 tests/check_queries.py
 ```
 
-Submit the rule and its tests in the same PR. Query CI runs against the
-engine's `main` branch. The job summary records the engine commit so you
-can reproduce a failure locally.
+Run `python3 tests/check_queries.py` to check all queries. Check the
+summary for skipped queries. The runner reports `SKIP` if the query,
+`expected.json`, a C file or a C++ file is missing.
+
+Test your changes with the engine's `main` branch. To reproduce a failure,
+use the same engine and query commits as the original test.
+Submit the rule and its tests in the same pull request.
 
 ## Scope
 
-This repo is the query library only. The engine (extractor, CLI, fact schema)
-lives in the [relic](https://github.com/relicstack/relic) repo and is maintained
-separately.
+The [Relic engine repository](https://github.com/relicstack/relic)
+contains the extractor, command-line interface and fact schema.

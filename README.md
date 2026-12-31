@@ -6,31 +6,39 @@ Soufflé queries for exploring code with [Relic](https://github.com/relicstack/r
 [examples and expected results](tests/cpp/).
 
 > [!WARNING]
-> **Relic 0.1 is an early preview.** The schema and query results can
-> change. Use matching engine and query tags and rebuild your database
-> after a schema change.
+> **Relic is an early preview.** The schema and query results can
+> change. Rebuild your database after a schema change.
 
 ## Run a query
 
-Clone the [Relic engine](https://github.com/relicstack/relic) with
-`--recurse-submodules` to get its tested query revision in `queries/`.
-Run these commands from the engine root.
+[Install the Docker launcher](https://github.com/relicstack/relic#install-the-launcher).
+To find calls to `emit`, run these commands in the directory that contains
+[`example.c`](https://raw.githubusercontent.com/relicstack/relic-queries/main/tests/cpp/get_callers/example.c).
+For your own code, replace `example.c` with your file name and `emit` with
+the function name. The Docker image includes `get_callers.dl`.
 
 ```sh
-make build
-./target/release/relic create-db tests/cpp/callgraph.c \
-  -o mydb --lang cpp --project-root tests/cpp
-./target/release/relic query queries/queries/get_callers.dl \
-  --db mydb --input target_name=leaf
+relic create-db example.c --lang cpp --project-root . -o example-db
+relic query /relic/queries/queries/get_callers.dl --db example-db --input target_name=emit
 ```
 
-Look for `mid` at line 12. It calls `leaf` through a function pointer.
-The two rows for line 46 are separate calls with different columns.
+The example gives three rows. On line 3, `send_pair` calls `emit` at
+columns 5 and 14. On line 10, `publish` calls `emit` through a function
+pointer at column 5.
 
-Add `--format json` for machine-readable output. Repeat `--input` for multiple
-names.
+Add `--format json` for machine-readable output. Repeat `--input` to
+select several names.
+
+To test your own query, save it beside `example-db`. Replace
+`/relic/queries/queries/get_callers.dl` with the file name and set the
+inputs your query needs. To use local helpers or data files, see
+[how to choose an allocator list](https://github.com/relicstack/relic/blob/main/docs/writing-a-query.md#choose-the-allocator-list).
 
 ## Choose a source range
+
+The helpers use facts available since schema 12 to distinguish macro
+arguments from the whole invocation. The database schema must match
+the engine's schema exactly.
 
 Use `get_location` to point to a specific expression. Use
 `get_expansion_location` to group findings by macro invocation.
@@ -47,14 +55,11 @@ to `f(x)` and `f(y)` separately. The second points to the full `CHECK`
 invocation for both calls. Both helpers point to `CHECK` for the call
 to `sink` because the macro definition supplies the call.
 
-The library requires Relic schema 12 or later. Rebuild databases from earlier
-schemas before you run the queries.
-
 ## Contributing
 
 Put new rules in `queries/`. The shared helpers are in
 [stdlib.dl](lib/stdlib.dl) and [taint.dl](lib/taint.dl).
 
-From the engine root, run `./scripts/test.sh` for the full suite. See the
-[contribution guide](CONTRIBUTING.md#test-a-query) to test one query
-and check the sign-off requirements.
+See the [contribution guide](CONTRIBUTING.md) to test one query and sign
+your commits. The [engine build guide](https://github.com/relicstack/relic/blob/main/docs/build.md#run-the-tests)
+explains how to run the full suite.
